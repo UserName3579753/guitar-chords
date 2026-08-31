@@ -1,783 +1,645 @@
-// v2.3 - added find-all quiz mode
+// ExerShuffle v1.2
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged }
-  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where }
-  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDocs, query, orderBy, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyBU2IUXo1n2wq-pAjvGJew-MA1FnrzuK6Y",
-  authDomain: "guitar-chords-2f853.firebaseapp.com",
-  projectId: "guitar-chords-2f853",
-  storageBucket: "guitar-chords-2f853.firebasestorage.app",
-  messagingSenderId: "10711028080",
-  appId: "1:10711028080:web:d28e8483cf9919af8affb5"
+  apiKey: "AIzaSyDurLInuh3evYBN1AjFwphV54XM-Lqa2-w",
+  authDomain: "exercise-randomizer-58028.firebaseapp.com",
+  projectId: "exercise-randomizer-58028",
+  storageBucket: "exercise-randomizer-58028.firebasestorage.app",
+  messagingSenderId: "571651956900",
+  appId: "1:571651956900:web:6441b302b6ef8399634631"
 };
 
-const fbApp = initializeApp(firebaseConfig);
-const auth  = getAuth(fbApp);
-const db    = getFirestore(fbApp);
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
 
-// =====================
-// Constants
-// =====================
-const NOTE_ORDER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
-const FINGER_COLORS = {
-  '1': '#e53935', '2': '#43a047', '3': '#1e88e5', '4': '#f9a825', 'T': '#555555'
-};
-
-// View diagram — tall cells
-const V = { STRINGS:6, FRETS:5, CW:44, CH:72, PL:28, PT:36, PR:14, PB:10 };
-V.W = V.PL + V.CW*(V.STRINGS-1) + V.PR;
-V.H = V.PT + V.CH*V.FRETS + V.PB;
-
-// Edit diagram
-const E = { STRINGS:6, FRETS:5, CW:44, CH:48, PL:28, PT:14, PR:14, PB:10 };
-E.W = E.PL + E.CW*(E.STRINGS-1) + E.PR;
-E.H = E.PT + E.CH*E.FRETS + E.PB;
-
-// Fretboard: string 0 = high e (top), string 5 = low E (bottom)
-// OPEN_NOTES ordered high to low: e B G D A E
-const OPEN_NOTES = [4, 11, 7, 2, 9, 4]; // e B G D A E as semitone indices (0=C)
-const NOTES_SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const NOTES_FLAT  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-const NATURAL_NOTES = ['C','D','E','F','G','A','B'];
-const STRING_NAMES = ['e','B','G','D','A','E']; // high to low
-
-function getNoteAt(string, fret, useFlat) {
-  const semitone = (OPEN_NOTES[string] + fret) % 12;
-  return useFlat ? NOTES_FLAT[semitone] : NOTES_SHARP[semitone];
-}
-
-function isNatural(note) {
-  return NATURAL_NOTES.includes(note.replace('#','').replace('b',''));
-}
-
-// =====================
 // State
-// =====================
-let currentUser  = null;
-let currentNote  = null;
-let allChords    = [];
-let chordsLoaded = false;
-let appMode      = 'view';
-let editingChord = null;
+let currentUser = null;
+let currentAreaId = null;
+let currentAreaName = '';
+let exercises = [];
+let editingExerciseId = null;
+let excludedIds = new Set();
+let lastResults = null;
+let randomQueue = [];
 
-// Editor state
-let editorStrings  = ['x','o','o','o','o','o'];
-let editorDots     = [];
-let editorBarres   = [];
-let selectedFinger = null;
-let touchStartPos  = null;
-let touchMoved     = false;
+// Excluded persistence (localStorage, per area)
+function getExcludedKey() {
+  return `exershuffle_excluded_${currentUser?.uid}_${currentAreaId}`;
+}
+function loadExcluded() {
+  try {
+    const stored = localStorage.getItem(getExcludedKey());
+    excludedIds = stored ? new Set(JSON.parse(stored)) : new Set();
+  } catch { excludedIds = new Set(); }
+}
+function saveExcluded() {
+  localStorage.setItem(getExcludedKey(), JSON.stringify([...excludedIds]));
+}
 
-// Quiz state
-let quizType       = 'name';
-let quizNoteType   = 'natural';
-let quizAccidental = 'sharp';
-let quizShowNames  = 'show';
-let quizQuestion   = null;
-let quizAnswered   = false;
-let quizFeedbackDots = [];
-
-// =====================
-// Screen navigation
-// =====================
-window.showScreen = function(name) {
+// DOM helpers
+const $ = (id) => document.getElementById(id);
+const show = (screenId) => {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('screen-' + name).classList.add('active');
+  $(screenId).classList.add('active');
 };
 
-// =====================
 // Auth
-// =====================
-document.getElementById('btn-google-login').addEventListener('click', async () => {
-  try { await signInWithRedirect(auth, new GoogleAuthProvider()); }
-  catch (e) { alert('Login failed: ' + e.message); }
-});
-
-// Handle redirect result when returning from Google login
-getRedirectResult(auth).then(result => {
-  // result will be null if not a redirect, or contain user if successful
-  // onAuthStateChanged will handle the rest
-}).catch(e => {
-  if (e.code !== 'auth/null-user') console.log('Redirect result error:', e);
-});
-
-document.getElementById('btn-logout').addEventListener('click', async () => {
-  if (confirm('Sign out?')) {
-    chordsLoaded = false; allChords = [];
-    await signOut(auth);
+$('btn-login').addEventListener('click', async () => {
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (e) {
+    alert('Sign-in failed: ' + e.message);
   }
 });
 
-onAuthStateChanged(auth, user => {
+$('btn-logout').addEventListener('click', async () => {
+  await signOut(auth);
+});
+
+onAuthStateChanged(auth, (user) => {
   currentUser = user;
-  if (user) showScreen('home');
-  else showScreen('login');
+  if (user) {
+    show('screen-areas');
+    loadAreas();
+  } else {
+    show('screen-login');
+  }
 });
 
-// =====================
-// Home: mode toggle
-// =====================
-document.querySelectorAll('.mode-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    appMode = btn.dataset.mode;
-    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('mode-hint').textContent =
-      appMode === 'view' ? 'Select a note to view chords' : 'Select a note to manage chords';
+// --- AREAS ---
+async function loadAreas() {
+  const ref = collection(db, 'users', currentUser.uid, 'areas');
+  const snap = await getDocs(query(ref, orderBy('name')));
+  const list = $('areas-list');
+  if (snap.empty) {
+    list.innerHTML = '<p class="empty-state">No areas yet. Create one below!</p>';
+    return;
+  }
+  list.innerHTML = '';
+  snap.forEach(d => {
+    const div = document.createElement('div');
+    div.className = 'area-card';
+    div.textContent = d.data().name;
+    div.addEventListener('click', () => openArea(d.id, d.data().name));
+    list.appendChild(div);
   });
-});
-
-// =====================
-// Home: note buttons
-// =====================
-document.querySelectorAll('.note-btn').forEach(btn => {
-  btn.addEventListener('click', async () => {
-    currentNote = btn.dataset.note;
-    await ensureChordsLoaded();
-    if (appMode === 'view') showViewScreen(currentNote);
-    else showManageScreen(currentNote);
-  });
-});
-
-// Quiz button
-document.getElementById('btn-quiz').addEventListener('click', () => {
-  showScreen('quiz');
-  nextQuestion();
-});
-
-// =====================
-// Load chords (with cache)
-// =====================
-async function ensureChordsLoaded(forceReload = false) {
-  if (chordsLoaded && !forceReload) return;
-  const q = query(collection(db, 'chords'), where('uid', '==', currentUser.uid));
-  const snap = await getDocs(q);
-  allChords = [];
-  snap.forEach(d => allChords.push({ id: d.id, ...d.data() }));
-  allChords.sort((a, b) => {
-    const ni = NOTE_ORDER.indexOf(a.note) - NOTE_ORDER.indexOf(b.note);
-    if (ni !== 0) return ni;
-    return a.name.localeCompare(b.name);
-  });
-  chordsLoaded = true;
 }
 
-// =====================
-// View screen
-// =====================
-function showViewScreen(scrollToNote) {
-  document.getElementById('chord-list-title').textContent = scrollToNote;
-  const carousel = document.getElementById('chord-carousel');
-  const dotsEl   = document.getElementById('scroll-dots');
-  carousel.innerHTML = '';
-  dotsEl.innerHTML   = '';
+$('btn-add-area').addEventListener('click', async () => {
+  const name = $('input-new-area').value.trim();
+  if (!name) return;
+  const ref = collection(db, 'users', currentUser.uid, 'areas');
+  await addDoc(ref, { name });
+  $('input-new-area').value = '';
+  loadAreas();
+});
 
-  if (allChords.length === 0) {
-    carousel.innerHTML = `<div class="chord-card"><div class="empty-state">
-      <p>No chords yet.<br/>Switch to Edit mode to add some!</p>
-    </div></div>`;
-    showScreen('chords');
+$('input-new-area').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') $('btn-add-area').click();
+});
+
+// --- AREA OVERVIEW ---
+async function openArea(areaId, areaName) {
+  currentAreaId = areaId;
+  currentAreaName = areaName;
+  $('area-overview-title').textContent = areaName;
+  show('screen-area-overview');
+  await loadExercises();
+  loadExcluded();
+  lastResults = null;
+  randomQueue = [];
+  renderStats();
+}
+
+function renderStats() {
+  const active = exercises.filter(e => e.active !== false);
+  const total = exercises.length;
+  const totalTime = exercises.reduce((s, e) => s + (e.minutes || 0), 0);
+  const pinnedCount = exercises.filter(e => e.alwaysInclude).length;
+  const excludedCount = excludedIds.size;
+  $('area-stats').innerHTML = `
+    <div class="stat"><strong>${total}</strong> exercise${total !== 1 ? 's' : ''}</div>
+    <div class="stat"><strong>${active.length}</strong> active</div>
+    <div class="stat"><strong>${pinnedCount}</strong> pinned</div>
+    <div class="stat"><strong>${excludedCount}</strong> excluded</div>
+    <div class="stat"><strong>${totalTime}</strong> total minutes</div>
+  `;
+}
+
+$('btn-back-to-areas').addEventListener('click', () => {
+  show('screen-areas');
+  loadAreas();
+});
+
+$('btn-rename-area').addEventListener('click', () => {
+  $('rename-input').value = currentAreaName;
+  $('rename-overlay').style.display = 'flex';
+});
+
+$('rename-cancel').addEventListener('click', () => {
+  $('rename-overlay').style.display = 'none';
+});
+
+$('rename-confirm').addEventListener('click', async () => {
+  const newName = $('rename-input').value.trim();
+  if (!newName) return;
+  const ref = doc(db, 'users', currentUser.uid, 'areas', currentAreaId);
+  await updateDoc(ref, { name: newName });
+  currentAreaName = newName;
+  $('area-overview-title').textContent = newName;
+  $('rename-overlay').style.display = 'none';
+});
+
+$('btn-delete-area').addEventListener('click', () => {
+  showConfirm('Delete this area and all its exercises?', async () => {
+    const exRef = collection(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises');
+    const snap = await getDocs(exRef);
+    const batch = writeBatch(db);
+    snap.forEach(d => batch.delete(d.ref));
+    batch.delete(doc(db, 'users', currentUser.uid, 'areas', currentAreaId));
+    await batch.commit();
+    localStorage.removeItem(getExcludedKey());
+    show('screen-areas');
+    loadAreas();
+  });
+});
+
+// --- EXERCISES ---
+async function loadExercises() {
+  const ref = collection(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises');
+  const snap = await getDocs(ref);
+  exercises = [];
+  snap.forEach(d => exercises.push({ id: d.id, ...d.data() }));
+  exercises.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
+
+$('btn-manage-exercises').addEventListener('click', () => {
+  show('screen-manage');
+  renderExerciseList();
+});
+
+$('btn-back-to-overview').addEventListener('click', () => {
+  show('screen-area-overview');
+  renderStats();
+});
+
+function renderExerciseList() {
+  const searchTerm = $('input-search').value.toLowerCase();
+  const sortBy = $('select-sort').value;
+
+  let filtered = exercises.filter(e => e.name.toLowerCase().includes(searchTerm));
+
+  if (sortBy === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name));
+  else if (sortBy === 'stars') filtered.sort((a, b) => (b.stars || 0) - (a.stars || 0));
+  else if (sortBy === 'status') filtered.sort((a, b) => (b.active === false ? 0 : 1) - (a.active === false ? 0 : 1));
+
+  const list = $('exercises-list');
+  if (filtered.length === 0) {
+    list.innerHTML = '<p class="empty-state">No exercises found.</p>';
+    return;
+  }
+  list.innerHTML = '';
+  filtered.forEach(ex => {
+    const isExcluded = excludedIds.has(ex.id);
+    const div = document.createElement('div');
+    div.className = 'exercise-card' + (ex.active === false ? ' inactive' : '') + (isExcluded ? ' excluded' : '');
+    const stars = ex.stars ? '\u2605'.repeat(ex.stars) : '';
+    const mins = ex.minutes ? ex.minutes + ' min' : '';
+    const meta = [stars, mins].filter(Boolean).join(' \u00b7 ');
+
+    let badges = '';
+    if (ex.alwaysInclude) badges += '<span class="badge badge-pinned">\uD83D\uDCCC pinned</span>';
+    if (isExcluded) badges += '<span class="badge badge-excluded" data-exid="' + ex.id + '">\uD83D\uDEAB excluded</span>';
+
+    div.innerHTML = `
+      <div class="ex-info">
+        <div class="ex-name">${ex.name}</div>
+        <div class="ex-meta">${meta}</div>
+        ${badges ? '<div class="ex-badges">' + badges + '</div>' : ''}
+      </div>
+      <div class="mini-toggle">
+        <label class="toggle">
+          <input type="checkbox" ${ex.active !== false ? 'checked' : ''} data-id="${ex.id}">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+    `;
+    div.querySelector('.ex-info').addEventListener('click', (e) => {
+      if (e.target.classList.contains('badge-excluded')) return;
+      openExerciseForm(ex);
+    });
+    const excludedBadge = div.querySelector('.badge-excluded');
+    if (excludedBadge) {
+      excludedBadge.addEventListener('click', (e) => {
+        e.stopPropagation();
+        excludedIds.delete(ex.id);
+        saveExcluded();
+        renderExerciseList();
+      });
+    }
+    div.querySelector('input[type="checkbox"]').addEventListener('change', async (e) => {
+      e.stopPropagation();
+      const active = e.target.checked;
+      const ref = doc(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises', ex.id);
+      await updateDoc(ref, { active });
+      ex.active = active;
+      renderExerciseList();
+    });
+    list.appendChild(div);
+  });
+}
+
+$('input-search').addEventListener('input', renderExerciseList);
+$('select-sort').addEventListener('change', renderExerciseList);
+
+$('btn-activate-all').addEventListener('click', async () => {
+  const batch = writeBatch(db);
+  exercises.forEach(ex => {
+    batch.update(doc(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises', ex.id), { active: true });
+    ex.active = true;
+  });
+  await batch.commit();
+  renderExerciseList();
+});
+
+$('btn-deactivate-all').addEventListener('click', async () => {
+  const batch = writeBatch(db);
+  exercises.forEach(ex => {
+    batch.update(doc(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises', ex.id), { active: false });
+    ex.active = false;
+  });
+  await batch.commit();
+  renderExerciseList();
+});
+
+// --- EXERCISE FORM ---
+$('btn-add-exercise').addEventListener('click', () => openExerciseForm(null));
+
+function openExerciseForm(ex) {
+  editingExerciseId = ex ? ex.id : null;
+  $('exercise-form-title').textContent = ex ? 'Edit Exercise' : 'New Exercise';
+  $('btn-delete-exercise').style.display = ex ? 'block' : 'none';
+  $('ex-name').value = ex ? ex.name : '';
+  $('ex-minutes').value = ex ? (ex.minutes || '') : '';
+  $('ex-note').value = ex ? (ex.note || '') : '';
+  $('ex-active').checked = ex ? (ex.active !== false) : true;
+  $('ex-always-include').checked = ex ? (ex.alwaysInclude === true) : false;
+  setStars(ex ? (ex.stars || 0) : 0);
+  show('screen-exercise-form');
+}
+
+let selectedStars = 0;
+function setStars(n) {
+  selectedStars = n;
+  document.querySelectorAll('#star-picker .star').forEach(s => {
+    s.classList.toggle('active', parseInt(s.dataset.value) <= n);
+  });
+}
+
+document.querySelectorAll('#star-picker .star').forEach(s => {
+  s.addEventListener('click', () => {
+    const val = parseInt(s.dataset.value);
+    setStars(val === selectedStars ? 0 : val);
+  });
+});
+
+$('btn-back-to-manage').addEventListener('click', () => {
+  show('screen-manage');
+  renderExerciseList();
+});
+
+$('exercise-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = {
+    name: $('ex-name').value.trim(),
+    stars: selectedStars || null,
+    minutes: $('ex-minutes').value ? parseInt($('ex-minutes').value) : null,
+    note: $('ex-note').value.trim() || null,
+    active: $('ex-active').checked,
+    alwaysInclude: $('ex-always-include').checked
+  };
+  if (!data.name) return;
+
+  if (editingExerciseId) {
+    const ref = doc(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises', editingExerciseId);
+    await updateDoc(ref, data);
+    const idx = exercises.findIndex(x => x.id === editingExerciseId);
+    if (idx >= 0) exercises[idx] = { id: editingExerciseId, ...data };
+  } else {
+    const ref = collection(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises');
+    const docRef = await addDoc(ref, data);
+    exercises.push({ id: docRef.id, ...data });
+  }
+  show('screen-manage');
+  renderExerciseList();
+});
+
+$('btn-delete-exercise').addEventListener('click', () => {
+  showConfirm('Delete this exercise?', async () => {
+    const ref = doc(db, 'users', currentUser.uid, 'areas', currentAreaId, 'exercises', editingExerciseId);
+    await deleteDoc(ref);
+    exercises = exercises.filter(x => x.id !== editingExerciseId);
+    excludedIds.delete(editingExerciseId);
+    saveExcluded();
+    show('screen-manage');
+    renderExerciseList();
+  });
+});
+
+// --- SHUFFLE ---
+
+// Shuffle mode dropdown: update label and placeholder
+$('shuffle-mode').addEventListener('change', updateShuffleModeUI);
+
+function updateShuffleModeUI() {
+  const mode = $('shuffle-mode').value;
+  const label = $('shuffle-value-label');
+  const input = $('shuffle-value');
+  if (mode === 'count') {
+    label.textContent = 'Number of exercises';
+    input.placeholder = 'e.g. 5';
+    input.value = input.value || '1';
+  } else if (mode === 'time') {
+    label.textContent = 'Total minutes';
+    input.placeholder = 'e.g. 30';
+    input.value = input.value || '10';
+  } else if (mode === 'stars') {
+    label.textContent = 'Total stars';
+    input.placeholder = 'e.g. 6';
+    input.value = input.value || '3';
+  }
+}
+
+// Always show filter screen when entering shuffle (fix for bug #2)
+$('btn-shuffle-exercises').addEventListener('click', () => {
+  lastResults = null;
+  $('shuffle-config').style.display = 'block';
+  $('shuffle-results').style.display = 'none';
+  updateShuffleModeUI();
+  show('screen-shuffle');
+});
+
+$('btn-back-to-overview2').addEventListener('click', () => {
+  show('screen-area-overview');
+  renderStats();
+});
+
+$('btn-shuffle').addEventListener('click', doShuffle);
+$('btn-reshuffle').addEventListener('click', doShuffle);
+
+$('btn-new-shuffle').addEventListener('click', () => {
+  lastResults = null;
+  $('shuffle-config').style.display = 'block';
+  $('shuffle-results').style.display = 'none';
+});
+
+$('btn-reset-excluded').addEventListener('click', () => {
+  excludedIds.clear();
+  saveExcluded();
+  doShuffle();
+});
+
+function getFilteredPool() {
+  const starFilter = $('shuffle-star-filter').value;
+  const timeFilter = $('shuffle-time-filter').value;
+
+  // Pinned: active + alwaysInclude + not excluded
+  const pinned = exercises.filter(e => e.active !== false && e.alwaysInclude && !excludedIds.has(e.id));
+
+  // Regular pool: active + not pinned + not excluded
+  let pool = exercises.filter(e => e.active !== false && !e.alwaysInclude && !excludedIds.has(e.id));
+
+  // Apply filters only to regular pool
+  if (starFilter) {
+    if (starFilter === 'gte1') pool = pool.filter(e => (e.stars || 0) >= 1);
+    else if (starFilter === 'gte2') pool = pool.filter(e => (e.stars || 0) >= 2);
+    else if (starFilter === 'gte3') pool = pool.filter(e => (e.stars || 0) >= 3);
+    else if (starFilter === 'lte1') pool = pool.filter(e => (e.stars || 0) <= 1);
+    else if (starFilter === 'lte2') pool = pool.filter(e => (e.stars || 0) <= 2);
+  }
+
+  if (timeFilter) {
+    if (timeFilter === 'lte5') pool = pool.filter(e => (e.minutes || 0) <= 5);
+    else if (timeFilter === 'lte10') pool = pool.filter(e => (e.minutes || 0) <= 10);
+    else if (timeFilter === 'lte15') pool = pool.filter(e => (e.minutes || 0) <= 15);
+    else if (timeFilter === 'gte5') pool = pool.filter(e => e.minutes && e.minutes >= 5);
+    else if (timeFilter === 'gte10') pool = pool.filter(e => e.minutes && e.minutes >= 10);
+  }
+
+  return { pinned, pool };
+}
+
+function doShuffle() {
+  const mode = $('shuffle-mode').value;
+  const value = parseInt($('shuffle-value').value) || 1;
+  const { pinned, pool } = getFilteredPool();
+
+  const warning = $('shuffle-warning');
+
+  if (pinned.length === 0 && pool.length === 0) {
+    warning.textContent = 'No exercises available. Try adjusting filters or resetting excluded.';
+    warning.style.display = 'block';
+    lastResults = [];
+    $('shuffle-config').style.display = 'none';
+    $('shuffle-results').style.display = 'block';
+    $('results-container').innerHTML = '';
+    $('results-total').innerHTML = '';
     return;
   }
 
-  allChords.forEach((chord) => {
-    const card = document.createElement('div');
-    card.className = 'chord-card';
-    card.dataset.note = chord.note;
-    card.innerHTML = `<div class="chord-card-name">${escapeHtml(chord.name)}</div>${buildDiagramSVG(chord, V)}`;
-    carousel.appendChild(card);
-  });
+  let results;
+  let warnings = [];
 
-  allChords.forEach((_, i) => {
-    const d = document.createElement('div');
-    d.className = 'scroll-dot' + (i === 0 ? ' active' : '');
-    dotsEl.appendChild(d);
-  });
+  if (mode === 'count') {
+    const count = value;
+    const remainingSlots = Math.max(0, count - pinned.length);
+    if (pinned.length > count) {
+      warnings.push(`You have ${pinned.length} pinned exercises but requested only ${count}. Showing all pinned.`);
+    }
+    if (remainingSlots > 0 && pool.length < remainingSlots) {
+      warnings.push(`Only ${pool.length} additional exercise(s) available beyond pinned.`);
+    }
+    const randomCount = Math.min(remainingSlots, pool.length);
+    const randomPicked = randomPick(pool, randomCount);
+    results = [...pinned, ...randomPicked];
 
-  carousel.addEventListener('scroll', () => {
-    const idx = Math.round(carousel.scrollLeft / carousel.clientWidth);
-    document.querySelectorAll('.scroll-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
-    if (allChords[idx]) document.getElementById('chord-list-title').textContent = allChords[idx].note;
-  });
+  } else if (mode === 'time') {
+    const budget = value;
+    const pinnedTime = pinned.reduce((s, e) => s + (e.minutes || 0), 0);
+    if (pinnedTime > budget) {
+      warnings.push(`Pinned exercises already use ${pinnedTime} min, which exceeds the ${budget} min budget. Showing pinned only.`);
+      results = [...pinned];
+    } else {
+      const remainingBudget = budget - pinnedTime;
+      const randomPicked = budgetFill(pool, remainingBudget, 'minutes');
+      results = [...pinned, ...randomPicked];
+    }
 
-  showScreen('chords');
-
-  const targetIdx = allChords.findIndex(c => c.note === scrollToNote);
-  if (targetIdx > 0) {
-    requestAnimationFrame(() => {
-      carousel.scrollLeft = targetIdx * carousel.clientWidth;
-      document.querySelectorAll('.scroll-dot').forEach((d, i) => d.classList.toggle('active', i === targetIdx));
-    });
-  }
-}
-
-// =====================
-// Manage screen
-// =====================
-function showManageScreen(note) {
-  document.getElementById('manage-title').textContent = note;
-  const list = document.getElementById('manage-list');
-  list.innerHTML = '';
-  const noteChords = allChords.filter(c => c.note === note);
-
-  if (noteChords.length === 0) {
-    list.innerHTML = `<div class="manage-empty">No chords for ${note} yet.<br/>Tap "+ New" to add one.</div>`;
-  } else {
-    noteChords.forEach(chord => {
-      const item = document.createElement('div');
-      item.className = 'manage-item';
-      item.innerHTML = `
-        <div>
-          <div class="manage-item-name">${escapeHtml(chord.name)}</div>
-          <div class="manage-item-note">${chord.note}</div>
-        </div>
-        <div class="manage-item-actions">
-          <button class="btn-edit-chord">✏️ Edit</button>
-          <button class="btn-delete-chord">🗑 Delete</button>
-        </div>`;
-      item.querySelector('.btn-edit-chord').addEventListener('click', () => openEditor(chord));
-      item.querySelector('.btn-delete-chord').addEventListener('click', () => deleteChord(chord));
-      list.appendChild(item);
-    });
-  }
-  showScreen('manage');
-}
-
-document.getElementById('btn-add-new').addEventListener('click', () => openEditor(null));
-
-// =====================
-// Delete chord
-// =====================
-async function deleteChord(chord) {
-  if (!confirm(`Delete "${chord.name}"?`)) return;
-  await deleteDoc(doc(db, 'chords', chord.id));
-  await ensureChordsLoaded(true);
-  showManageScreen(currentNote);
-}
-
-// =====================
-// Editor
-// =====================
-window.openEditor = function(chord) {
-  editingChord   = chord;
-  selectedFinger = null;
-
-  if (chord) {
-    document.getElementById('edit-title').textContent = 'Edit Chord';
-    document.getElementById('edit-note').value = chord.note;
-    document.getElementById('edit-name').value = chord.name;
-    editorStrings = chord.strings ? [...chord.strings] : ['o','o','o','o','o','o'];
-    editorDots    = chord.dots    ? chord.dots.map(d => ({...d}))   : [];
-    editorBarres  = chord.barres  ? chord.barres.map(b => ({...b})) : [];
-  } else {
-    document.getElementById('edit-title').textContent = 'New Chord';
-    document.getElementById('edit-note').value = currentNote || 'A';
-    document.getElementById('edit-name').value = '';
-    editorStrings = ['x','o','o','o','o','o'];
-    editorDots    = [];
-    editorBarres  = [];
-  }
-
-  document.getElementById('btn-edit-back').onclick = () => showManageScreen(currentNote);
-  renderEditor();
-  showScreen('edit');
-};
-
-function renderEditor() {
-  renderStringLabels();
-  renderEditorDiagram();
-  renderPalette();
-}
-
-function renderPalette() {
-  document.querySelectorAll('.palette-dot').forEach(d => {
-    d.classList.toggle('selected', d.dataset.finger === selectedFinger);
-    d.onclick = () => {
-      selectedFinger = (selectedFinger === d.dataset.finger) ? null : d.dataset.finger;
-      renderPalette();
-    };
-  });
-}
-
-function renderStringLabels() {
-  const container = document.getElementById('editor-string-labels');
-  container.innerHTML = '';
-  const spacer = document.createElement('div');
-  spacer.style.width = E.PL + 'px';
-  container.appendChild(spacer);
-  editorStrings.forEach((val, s) => {
-    const btn = document.createElement('button');
-    btn.className = 'string-label-btn ' + (val === 'o' ? 'open' : 'muted');
-    btn.textContent = val.toUpperCase();
-    btn.style.width  = E.CW + 'px';
-    btn.style.height = '28px';
-    btn.addEventListener('click', () => {
-      editorStrings[s] = editorStrings[s] === 'o' ? 'x' : 'o';
-      renderEditor();
-    });
-    container.appendChild(btn);
-  });
-}
-
-// =====================
-// Editor diagram
-// =====================
-function renderEditorDiagram() {
-  const container = document.getElementById('editor-diagram');
-  container.innerHTML = '';
-  const { STRINGS, FRETS, CW, CH, PL, PT, W, H } = E;
-
-  let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" id="editor-svg" style="touch-action:none;">`;
-  svg += `<rect x="${PL}" y="${PT}" width="${CW*(STRINGS-1)}" height="5" fill="#c8a96e" rx="2"/>`;
-  svg += `<rect x="${PL}" y="${PT+7}" width="${CW*(STRINGS-1)}" height="2" fill="#c8a96e" rx="1"/>`;
-  for (let f = 1; f <= FRETS; f++) {
-    const y = PT + f * CH;
-    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*(STRINGS-1)}" y2="${y}" stroke="#3a4a6a" stroke-width="1.5"/>`;
-  }
-  for (let s = 0; s < STRINGS; s++) {
-    const x = PL + s * CW;
-    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*FRETS}" stroke="#d4af6a" stroke-width="1.5"/>`;
-  }
-  for (let s = 0; s < STRINGS; s++) {
-    for (let f = 1; f <= FRETS; f++) {
-      const cx = PL + s * CW;
-      const cy = PT + (f-0.5) * CH;
-      svg += `<rect x="${cx-CW/2}" y="${cy-CH/2}" width="${CW}" height="${CH}" fill="transparent" class="tap-cell" data-s="${s}" data-f="${f}"/>`;
+  } else if (mode === 'stars') {
+    const budget = value;
+    const pinnedStars = pinned.reduce((s, e) => s + (e.stars || 0), 0);
+    if (pinnedStars > budget) {
+      warnings.push(`Pinned exercises already have ${pinnedStars} stars, which exceeds the ${budget} star budget. Showing pinned only.`);
+      results = [...pinned];
+    } else {
+      const remainingBudget = budget - pinnedStars;
+      const randomPicked = budgetFill(pool, remainingBudget, 'stars');
+      results = [...pinned, ...randomPicked];
     }
   }
-  editorBarres.forEach((barre, idx) => {
-    const r  = CH * 0.38;
-    const x1 = PL + barre.fromString * CW;
-    const x2 = PL + barre.toString   * CW;
-    const cy = PT + (barre.fret-0.5) * CH;
-    const color = FINGER_COLORS[barre.finger] || '#888';
-    svg += `<rect x="${x1-r}" y="${cy-r}" width="${(x2-x1)+r*2}" height="${r*2}" rx="${r}" fill="${color}" class="placed-barre" data-idx="${idx}" style="cursor:pointer"/>`;
-    svg += `<text x="${(x1+x2)/2}" y="${cy+5}" text-anchor="middle" fill="white" font-size="13" font-weight="700" font-family="Oswald" pointer-events="none">${barre.finger}</text>`;
-  });
-  editorDots.forEach((dot, idx) => {
-    const cx = PL + dot.string * CW;
-    const cy = PT + (dot.fret-0.5) * CH;
-    const r  = CH * 0.38;
-    const color = FINGER_COLORS[dot.finger] || '#888';
-    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" class="placed-dot" data-idx="${idx}" style="cursor:pointer"/>`;
-    svg += `<text x="${cx}" y="${cy+5}" text-anchor="middle" fill="white" font-size="13" font-weight="700" font-family="Oswald" pointer-events="none">${dot.finger}</text>`;
-  });
-  svg += '</svg>';
-  container.innerHTML = svg;
 
-  const svgEl = container.querySelector('svg');
+  if (warnings.length > 0) {
+    warning.textContent = warnings.join(' ');
+    warning.style.display = 'block';
+  } else {
+    warning.style.display = 'none';
+  }
 
-  container.querySelectorAll('.placed-dot').forEach(el => {
-    el.addEventListener('click', e => { e.stopPropagation(); editorDots.splice(+el.dataset.idx, 1); renderEditor(); });
-  });
-  container.querySelectorAll('.placed-barre').forEach(el => {
-    el.addEventListener('click', e => { e.stopPropagation(); editorBarres.splice(+el.dataset.idx, 1); renderEditor(); });
-  });
-
-  svgEl.addEventListener('touchstart', e => {
-    if (!selectedFinger) return;
-    e.preventDefault();
-    const t = e.touches[0];
-    touchStartPos = svgPoint(svgEl, t.clientX, t.clientY);
-    touchMoved = false;
-  }, { passive: false });
-  svgEl.addEventListener('touchmove', e => { e.preventDefault(); touchMoved = true; }, { passive: false });
-  svgEl.addEventListener('touchend', e => {
-    if (!selectedFinger || !touchStartPos) return;
-    e.preventDefault();
-    const t = e.changedTouches[0];
-    const endPos = svgPoint(svgEl, t.clientX, t.clientY);
-    if (!touchMoved) placeDot(touchStartPos.string, touchStartPos.fret, selectedFinger);
-    else if (touchStartPos.fret === endPos.fret && touchStartPos.string !== endPos.string) placeBarre(touchStartPos.fret, touchStartPos.string, endPos.string, selectedFinger);
-    else placeDot(endPos.string, endPos.fret, selectedFinger);
-    touchStartPos = null;
-  }, { passive: false });
-
-  let mouseStart = null, mouseMoved = false;
-  svgEl.addEventListener('mousedown', e => { if (!selectedFinger) return; mouseStart = svgPoint(svgEl, e.clientX, e.clientY); mouseMoved = false; });
-  svgEl.addEventListener('mousemove', () => { mouseMoved = true; });
-  svgEl.addEventListener('mouseup', e => {
-    if (!selectedFinger || !mouseStart) return;
-    const endPos = svgPoint(svgEl, e.clientX, e.clientY);
-    if (!mouseMoved) placeDot(mouseStart.string, mouseStart.fret, selectedFinger);
-    else if (mouseStart.fret === endPos.fret && mouseStart.string !== endPos.string) placeBarre(mouseStart.fret, mouseStart.string, endPos.string, selectedFinger);
-    else placeDot(endPos.string, endPos.fret, selectedFinger);
-    mouseStart = null;
-  });
+  lastResults = results;
+  $('shuffle-config').style.display = 'none';
+  $('shuffle-results').style.display = 'block';
+  renderResults(results);
 }
 
-function svgPoint(svgEl, clientX, clientY) {
-  const rect = svgEl.getBoundingClientRect();
-  const x = clientX - rect.left;
-  const y = clientY - rect.top;
-  let bestS = 0, bestSD = Infinity;
-  for (let s = 0; s < E.STRINGS; s++) {
-    const d = Math.abs(x - (E.PL + s * E.CW));
-    if (d < bestSD) { bestSD = d; bestS = s; }
-  }
-  let bestF = 1, bestFD = Infinity;
-  for (let f = 1; f <= E.FRETS; f++) {
-    const d = Math.abs(y - (E.PT + (f-0.5) * E.CH));
-    if (d < bestFD) { bestFD = d; bestF = f; }
-  }
-  return { string: bestS, fret: bestF };
+function randomPick(pool, n) {
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  return shuffled.slice(0, n);
 }
 
-function placeDot(string, fret, finger) {
-  const existing = editorDots.findIndex(d => d.string === string && d.fret === fret && d.finger === finger);
-  if (existing >= 0) editorDots.splice(existing, 1);
-  else {
-    editorDots = editorDots.filter(d => !(d.string === string && d.fret === fret));
-    editorDots.push({ string, fret, finger });
+// Greedily fill exercises until budget is reached
+function budgetFill(pool, budget, field) {
+  if (budget <= 0 || pool.length === 0) return [];
+  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const picked = [];
+  let remaining = budget;
+
+  for (const ex of shuffled) {
+    const cost = ex[field] || 0;
+    if (cost === 0) continue;
+    if (cost <= remaining) {
+      picked.push(ex);
+      remaining -= cost;
+      if (remaining <= 0) break;
+    }
   }
-  renderEditor();
+  return picked;
 }
 
-function placeBarre(fret, s1, s2, finger) {
-  const fromString = Math.min(s1, s2);
-  const toString   = Math.max(s1, s2);
-  const existing = editorBarres.findIndex(b => b.fret === fret && b.finger === finger && b.fromString === fromString && b.toString === toString);
-  if (existing >= 0) editorBarres.splice(existing, 1);
-  else {
-    editorBarres = editorBarres.filter(b => !(b.fret === fret && b.finger === finger));
-    editorBarres.push({ fret, fromString, toString, finger });
-  }
-  renderEditor();
-}
+function renderResults(results) {
+  const container = $('results-container');
+  const isSingle = results.length === 1;
+  container.innerHTML = '';
 
-// =====================
-// Build diagram SVG
-// =====================
-function buildDiagramSVG(chord, dim) {
-  const strings = chord.strings || ['o','o','o','o','o','o'];
-  const dots    = chord.dots    || [];
-  const barres  = chord.barres  || [];
-  const { STRINGS, FRETS, CW, CH, PL, PT, W, H } = dim;
-
-  let svg = `<svg class="diagram-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  svg += `<rect x="${PL}" y="${PT}" width="${CW*(STRINGS-1)}" height="5" fill="#c8a96e" rx="2"/>`;
-  svg += `<rect x="${PL}" y="${PT+7}" width="${CW*(STRINGS-1)}" height="2" fill="#c8a96e" rx="1"/>`;
-  for (let f = 1; f <= FRETS; f++) {
-    const y = PT + f * CH;
-    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*(STRINGS-1)}" y2="${y}" stroke="#3a4a6a" stroke-width="1.5"/>`;
-  }
-  for (let s = 0; s < STRINGS; s++) {
-    const x = PL + s * CW;
-    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*FRETS}" stroke="#d4af6a" stroke-width="1.5"/>`;
-  }
-  strings.forEach((label, s) => {
-    const x = PL + s * CW;
-    const color = label === 'o' ? '#aed6f1' : '#e53935';
-    svg += `<text x="${x}" y="${PT-10}" text-anchor="middle" fill="${color}" font-size="14" font-weight="700" font-family="Oswald">${label.toUpperCase()}</text>`;
+  results.forEach(ex => {
+    const div = document.createElement('div');
+    div.className = 'result-card' + (isSingle ? ' single' : '');
+    const stars = ex.stars ? ' \u00b7 ' + '\u2605'.repeat(ex.stars) : '';
+    const mins = ex.minutes ? ' \u00b7 ' + ex.minutes + ' min' : '';
+    const note = ex.note ? `<div class="result-note">${ex.note}</div>` : '';
+    const pinnedLabel = ex.alwaysInclude ? '<div class="result-pinned">\uD83D\uDCCC Always included</div>' : '';
+    div.innerHTML = `
+      <div class="result-name">${ex.name}</div>
+      <div class="result-meta">${stars}${mins}</div>
+      ${pinnedLabel}
+      ${note}
+      <button class="btn-exclude">Exclude this</button>
+    `;
+    div.querySelector('.btn-exclude').addEventListener('click', () => {
+      excludedIds.add(ex.id);
+      saveExcluded();
+      doShuffle();
+    });
+    container.appendChild(div);
   });
-  barres.forEach(barre => {
-    const r  = CH * 0.38;
-    const x1 = PL + barre.fromString * CW;
-    const x2 = PL + barre.toString   * CW;
-    const cy = PT + (barre.fret-0.5) * CH;
-    const color = FINGER_COLORS[barre.finger] || '#888';
-    svg += `<rect x="${x1-r}" y="${cy-r}" width="${(x2-x1)+r*2}" height="${r*2}" rx="${r}" fill="${color}"/>`;
-    svg += `<text x="${(x1+x2)/2}" y="${cy+5}" text-anchor="middle" fill="white" font-size="13" font-weight="700" font-family="Oswald">${barre.finger}</text>`;
-  });
-  dots.forEach(dot => {
-    const cx = PL + dot.string * CW;
-    const cy = PT + (dot.fret-0.5) * CH;
-    const r  = CH * 0.38;
-    const color = FINGER_COLORS[dot.finger] || '#888';
-    svg += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>`;
-    svg += `<text x="${cx}" y="${cy+5}" text-anchor="middle" fill="white" font-size="13" font-weight="700" font-family="Oswald">${dot.finger}</text>`;
-  });
-  svg += '</svg>';
-  return svg;
+
+  const totalDiv = $('results-total');
+  const totalTime = results.reduce((s, e) => s + (e.minutes || 0), 0);
+  const totalStars = results.reduce((s, e) => s + (e.stars || 0), 0);
+  const parts = [];
+  if (totalTime > 0) parts.push(`${totalTime} min`);
+  if (totalStars > 0) parts.push(`${totalStars} \u2605`);
+  totalDiv.textContent = parts.length > 0 ? `Total: ${parts.join(' \u00b7 ')} \u00b7 ${results.length} exercises` : `${results.length} exercise(s)`;
 }
 
-// =====================
-// Save chord
-// =====================
-document.getElementById('btn-save-chord').addEventListener('click', async () => {
-  const note = document.getElementById('edit-note').value;
-  const name = document.getElementById('edit-name').value.trim();
-  if (!name) { alert('Please enter a chord name.'); return; }
-
-  const data = { uid: currentUser.uid, note, name, strings: editorStrings, dots: editorDots, barres: editorBarres };
-
-  if (editingChord) await updateDoc(doc(db, 'chords', editingChord.id), data);
-  else await addDoc(collection(db, 'chords'), data);
-
-  currentNote = note;
-  await ensureChordsLoaded(true);
-  showManageScreen(note);
+// --- RANDOM EXERCISE ---
+$('btn-random-exercise').addEventListener('click', () => {
+  randomQueue = [];
+  show('screen-random');
+  showNextRandom();
 });
 
-// =====================
-// QUIZ
-// =====================
+$('btn-back-to-overview3').addEventListener('click', () => {
+  show('screen-area-overview');
+  renderStats();
+});
 
-// Quiz toggle handlers
-function setupQuizToggle(id, stateSetter) {
-  document.getElementById(id).querySelectorAll('.mini-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.getElementById(id).querySelectorAll('.mini-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      stateSetter(btn.dataset.val);
-      if (quizQuestion) renderQuizFretboard(); // re-render if question active
-    });
-  });
+$('btn-next-random').addEventListener('click', showNextRandom);
+
+function buildRandomQueue() {
+  const pinned = exercises.filter(e => e.active !== false && e.alwaysInclude && !excludedIds.has(e.id));
+  const rest = exercises.filter(e => e.active !== false && !e.alwaysInclude && !excludedIds.has(e.id));
+  const shuffledPinned = [...pinned].sort(() => Math.random() - 0.5);
+  const shuffledRest = [...rest].sort(() => Math.random() - 0.5);
+  return [...shuffledPinned, ...shuffledRest];
 }
 
-setupQuizToggle('toggle-quiz-type',    v => { quizType = v; quizFeedbackDots = []; nextQuestion(); });
-setupQuizToggle('toggle-note-type',    v => { quizNoteType = v; quizFeedbackDots = []; nextQuestion(); });
-setupQuizToggle('toggle-accidental',   v => { quizAccidental = v; quizFeedbackDots = []; nextQuestion(); });
-setupQuizToggle('toggle-string-names', v => { quizShowNames = v; renderQuizFretboard(); });
-
-document.getElementById('btn-next-question').addEventListener('click', nextQuestion);
-
-function getQuizPool() {
-  const useFlat = quizAccidental === 'flat';
-  const pool = [];
-  for (let s = 0; s < 6; s++) {
-    for (let f = 0; f <= 12; f++) {
-      const note = getNoteAt(s, f, useFlat);
-      if (quizNoteType === 'natural' && !NATURAL_NOTES.includes(note)) continue;
-      pool.push({ string: s, fret: f, note });
-    }
+function showNextRandom() {
+  if (randomQueue.length === 0) {
+    randomQueue = buildRandomQueue();
   }
-  return pool;
+
+  const card = $('random-card');
+  const empty = $('random-empty');
+  const wrapper = $('random-card-wrapper');
+  const nextBtn = $('btn-next-random');
+
+  if (randomQueue.length === 0) {
+    wrapper.style.display = 'none';
+    empty.style.display = 'block';
+    nextBtn.style.display = 'none';
+    return;
+  }
+
+  wrapper.style.display = 'block';
+  empty.style.display = 'none';
+  nextBtn.style.display = 'block';
+
+  const ex = randomQueue.shift();
+  const stars = ex.stars ? '\u2605'.repeat(ex.stars) : '';
+  const mins = ex.minutes ? ex.minutes + ' min' : '';
+  const meta = [stars, mins].filter(Boolean).join(' \u00b7 ');
+  const note = ex.note ? `<div class="result-note">${ex.note}</div>` : '';
+  const pinnedLabel = ex.alwaysInclude ? '<div class="result-pinned">\uD83D\uDCCC Always included</div>' : '';
+
+  card.innerHTML = `
+    <div class="result-name">${ex.name}</div>
+    <div class="result-meta">${meta}</div>
+    ${pinnedLabel}
+    ${note}
+  `;
 }
 
-function nextQuestion() {
-  quizAnswered = false;
-  quizFeedbackDots = [];
-  const pool = getQuizPool();
+// --- CONFIRM DIALOG ---
+let confirmCallback = null;
 
-  if (quizType === 'findall') {
-    // Pick a random note name and ask user to find ALL positions
-    const useFlat = quizAccidental === 'flat';
-    const notePool = quizNoteType === 'natural' ? NATURAL_NOTES :
-      (useFlat ? [...new Set(NOTES_FLAT)] : [...new Set(NOTES_SHARP)]);
-    const randomNote = notePool[Math.floor(Math.random() * notePool.length)];
-    quizQuestion = { note: randomNote };
-    document.getElementById('quiz-question').textContent =
-      `Find all ${randomNote} on the fretboard`;
-    document.getElementById('quiz-answer-panel').innerHTML = '';
-    updateFindAllCounter();
-  } else {
-    quizQuestion = pool[Math.floor(Math.random() * pool.length)];
-    const useFlat = quizAccidental === 'flat';
-    const stringName = STRING_NAMES[quizQuestion.string];
-    const fretDesc = quizQuestion.fret === 0 ? 'open string' : `fret ${quizQuestion.fret}`;
-    const ordinals = ['1st','2nd','3rd','4th','5th','6th'];
-
-    if (quizType === 'name') {
-      document.getElementById('quiz-question').textContent =
-        `${ordinals[quizQuestion.string]} string (${stringName}), ${fretDesc} — what note is this?`;
-      renderAnswerPanel();
-    } else {
-      document.getElementById('quiz-question').textContent =
-        `Find ${quizQuestion.note} on the fretboard`;
-      document.getElementById('quiz-answer-panel').innerHTML = '';
-    }
-    document.getElementById('quiz-counter').style.display = 'none';
-  }
-
-  updateNextButton();
-  renderQuizFretboard();
+function showConfirm(message, callback) {
+  $('dialog-message').textContent = message;
+  $('dialog-overlay').style.display = 'flex';
+  confirmCallback = callback;
 }
 
-function getAllCorrectPositions() {
-  const useFlat = quizAccidental === 'flat';
-  const positions = [];
-  for (let s = 0; s < 6; s++) {
-    for (let f = 0; f <= 12; f++) {
-      if (getNoteAt(s, f, useFlat) === quizQuestion.note) {
-        positions.push({ string: s, fret: f });
-      }
-    }
-  }
-  return positions;
-}
+$('dialog-cancel').addEventListener('click', () => {
+  $('dialog-overlay').style.display = 'none';
+  confirmCallback = null;
+});
 
-function updateFindAllCounter() {
-  if (quizType !== 'findall') return;
-  const total = getAllCorrectPositions().length;
-  const found = quizFeedbackDots.filter(d => d.color === 'green').length;
-  const counter = document.getElementById('quiz-counter');
-  counter.style.display = 'block';
-  counter.textContent = `${found} / ${total} found`;
-}
-
-function updateNextButton() {
-  const btn = document.getElementById('btn-next-question');
-  if (quizType === 'findall') {
-    const total = getAllCorrectPositions().length;
-    const found = quizFeedbackDots.filter(d => d.color === 'green').length;
-    btn.disabled = found < total;
-  } else {
-    btn.disabled = false;
-  }
-}
-
-
-function renderAnswerPanel() {
-  const useFlat = quizAccidental === 'flat';
-  const notes = useFlat ? NOTES_FLAT : NOTES_SHARP;
-  const pool = quizNoteType === 'natural' ? NATURAL_NOTES : notes;
-
-  const panel = document.getElementById('quiz-answer-panel');
-  panel.innerHTML = '';
-
-  pool.forEach(note => {
-    const btn = document.createElement('button');
-    btn.className = 'quiz-answer-btn';
-    btn.textContent = note;
-    btn.addEventListener('click', () => {
-      if (btn.classList.contains('correct')) return;
-      const correct = note === quizQuestion.note;
-      if (correct) {
-        btn.classList.add('correct');
-        quizAnswered = true;
-        renderQuizFretboard();
-      } else {
-        btn.classList.add('wrong');
-      }
-    });
-    panel.appendChild(btn);
-  });
-}
-
-// =====================
-// Quiz fretboard SVG
-// =====================
-function renderQuizFretboard() {
-  const container = document.getElementById('quiz-fretboard-container');
-  const useFlat   = quizAccidental === 'flat';
-  const showNames = quizShowNames === 'show';
-
-  const STRINGS = 6;
-  const FRETS   = 12;
-  const CW = 44;
-  const CH = 32;
-  const PL = showNames ? 28 : 14;
-  const PT = 28;
-  const PR = 14;
-  const PB = 20;
-  const W  = PL + CW * FRETS + PR;
-  const H  = PT + CH * (STRINGS - 1) + PB;
-
-  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;touch-action:none;" id="quiz-fb-svg">`;
-
-  svg += `<rect width="${W}" height="${H}" fill="#12172a" rx="8"/>`;
-
-  // Fret lines
-  for (let f = 0; f <= FRETS; f++) {
-    const x = PL + f * CW;
-    const w = f === 0 ? 3 : 1;
-    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*(STRINGS-1)}" stroke="#3a4a6a" stroke-width="${w}"/>`;
-  }
-
-  // String lines — string 0 (high e) at top, string 5 (low E) at bottom
-  // Thickness increases bottom to top (low E thickest at bottom)
-  for (let s = 0; s < STRINGS; s++) {
-    const y = PT + s * CH;
-    const thick = 0.8 + s * 0.4; // s=0 (high e) thin, s=5 (low E) thick
-    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*FRETS}" y2="${y}" stroke="#d4af6a" stroke-width="${thick}"/>`;
-  }
-
-  // Fret markers
-  [3,5,7,9].forEach(f => {
-    const x = PL + (f - 0.5) * CW;
-    const y = PT + CH * (STRINGS - 1) / 2;
-    svg += `<circle cx="${x}" cy="${y}" r="4" fill="#2e3f60"/>`;
-  });
-  const x12 = PL + 11.5 * CW;
-  svg += `<circle cx="${x12}" cy="${PT + CH}" r="4" fill="#2e3f60"/>`;
-  svg += `<circle cx="${x12}" cy="${PT + CH*(STRINGS-2)}" r="4" fill="#2e3f60"/>`;
-
-  // String names on left
-  if (showNames) {
-    STRING_NAMES.forEach((name, s) => {
-      const y = PT + s * CH;
-      svg += `<text x="${PL - 6}" y="${y + 5}" text-anchor="middle" fill="#8892a4" font-size="11" font-family="Oswald" font-weight="700">${name}</text>`;
-    });
-  }
-
-  // Fret numbers at bottom
-  for (let f = 1; f <= FRETS; f++) {
-    const x = PL + (f - 0.5) * CW;
-    svg += `<text x="${x}" y="${PT + CH*(STRINGS-1) + 16}" text-anchor="middle" fill="#8892a4" font-size="10" font-family="Oswald">${f}</text>`;
-  }
-
-  // Highlight question position (mode 1)
-  if (quizType === 'name' && quizQuestion) {
-    const markX = quizQuestion.fret === 0 ? PL - 8 : PL + (quizQuestion.fret - 0.5) * CW;
-    const markY = PT + quizQuestion.string * CH;
-    svg += `<circle cx="${markX}" cy="${markY}" r="10" fill="none" stroke="#e94560" stroke-width="2.5"/>`;
-  }
-
-  // Tap zones (mode 2 + findall)
-  if (quizType === 'find' || quizType === 'findall') {
-    for (let s = 0; s < STRINGS; s++) {
-      svg += `<rect x="${PL - CW}" y="${PT + s*CH - CH/2}" width="${CW}" height="${CH}" fill="transparent" class="fb-tap" data-s="${s}" data-f="0"/>`;
-      for (let f = 1; f <= FRETS; f++) {
-        const x = PL + (f-1) * CW;
-        const y = PT + s * CH - CH/2;
-        svg += `<rect x="${x}" y="${y}" width="${CW}" height="${CH}" fill="transparent" class="fb-tap" data-s="${s}" data-f="${f}"/>`;
-      }
-    }
-  }
-
-  // Persistent feedback dots
-  quizFeedbackDots.forEach(dot => {
-    const dx = dot.fret === 0 ? PL - 8 : PL + (dot.fret - 0.5) * CW;
-    const dy = PT + dot.string * CH;
-    const fill = dot.color === 'green' ? '#43a047' : '#e53935';
-    svg += `<circle cx="${dx}" cy="${dy}" r="10" fill="${fill}" opacity="0.85"/>`;
-  });
-
-  svg += '</svg>';
-  container.innerHTML = svg;
-
-  // Tap handlers for find and findall modes
-  if (quizType === 'find' || quizType === 'findall') {
-    container.querySelectorAll('.fb-tap').forEach(el => {
-      el.addEventListener('click', () => {
-        const s = +el.dataset.s;
-        const f = +el.dataset.f;
-
-        // Don't allow tapping already-marked green positions
-        const alreadyGreen = quizFeedbackDots.find(d => d.string === s && d.fret === f && d.color === 'green');
-        if (alreadyGreen) return;
-
-        if (quizType === 'find') {
-          if (quizAnswered) return;
-          const tappedNote = getNoteAt(s, f, useFlat);
-          const correct = tappedNote === quizQuestion.note;
-          quizFeedbackDots.push({ string: s, fret: f, color: correct ? 'green' : 'red' });
-          if (correct) quizAnswered = true;
-          renderQuizFretboard();
-
-        } else {
-          // findall mode
-          const tappedNote = getNoteAt(s, f, useFlat);
-          const correct = tappedNote === quizQuestion.note;
-          // Remove any existing red dot at this position
-          quizFeedbackDots = quizFeedbackDots.filter(d => !(d.string === s && d.fret === f));
-          quizFeedbackDots.push({ string: s, fret: f, color: correct ? 'green' : 'red' });
-          updateFindAllCounter();
-          updateNextButton();
-          renderQuizFretboard();
-        }
-      });
-    });
-  }
-}
-
-// =====================
-// Helpers
-// =====================
-function escapeHtml(str) {
-  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-}
+$('dialog-confirm').addEventListener('click', async () => {
+  $('dialog-overlay').style.display = 'none';
+  if (confirmCallback) await confirmCallback();
+  confirmCallback = null;
+});
