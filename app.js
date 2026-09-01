@@ -1,6 +1,6 @@
-// v2.3 - added find-all quiz mode
+// v2.4 - fixed login: signInWithPopup instead of signInWithRedirect
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged }
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
@@ -92,16 +92,8 @@ window.showScreen = function(name) {
 // Auth
 // =====================
 document.getElementById('btn-google-login').addEventListener('click', async () => {
-  try { await signInWithRedirect(auth, new GoogleAuthProvider()); }
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
   catch (e) { alert('Login failed: ' + e.message); }
-});
-
-// Handle redirect result when returning from Google login
-getRedirectResult(auth).then(result => {
-  // result will be null if not a redirect, or contain user if successful
-  // onAuthStateChanged will handle the rest
-}).catch(e => {
-  if (e.code !== 'auth/null-user') console.log('Redirect result error:', e);
 });
 
 document.getElementById('btn-logout').addEventListener('click', async () => {
