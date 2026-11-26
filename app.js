@@ -1,4 +1,4 @@
-// v2.4 - fixed login: signInWithPopup instead of signInWithRedirect
+// v2.5 - light theme colors + string selection in quiz
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -79,6 +79,7 @@ let quizShowNames  = 'show';
 let quizQuestion   = null;
 let quizAnswered   = false;
 let quizFeedbackDots = [];
+let quizStrings    = [0, 1, 2, 3, 4, 5]; // selected strings (0 = high e ... 5 = low E). Resets on app start.
 
 // =====================
 // Screen navigation
@@ -323,15 +324,15 @@ function renderEditorDiagram() {
   const { STRINGS, FRETS, CW, CH, PL, PT, W, H } = E;
 
   let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" id="editor-svg" style="touch-action:none;">`;
-  svg += `<rect x="${PL}" y="${PT}" width="${CW*(STRINGS-1)}" height="5" fill="#c8a96e" rx="2"/>`;
-  svg += `<rect x="${PL}" y="${PT+7}" width="${CW*(STRINGS-1)}" height="2" fill="#c8a96e" rx="1"/>`;
+  svg += `<rect x="${PL}" y="${PT}" width="${CW*(STRINGS-1)}" height="5" fill="#374151" rx="2"/>`;
+  svg += `<rect x="${PL}" y="${PT+7}" width="${CW*(STRINGS-1)}" height="2" fill="#374151" rx="1"/>`;
   for (let f = 1; f <= FRETS; f++) {
     const y = PT + f * CH;
-    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*(STRINGS-1)}" y2="${y}" stroke="#3a4a6a" stroke-width="1.5"/>`;
+    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*(STRINGS-1)}" y2="${y}" stroke="#9aa5b8" stroke-width="1.5"/>`;
   }
   for (let s = 0; s < STRINGS; s++) {
     const x = PL + s * CW;
-    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*FRETS}" stroke="#d4af6a" stroke-width="1.5"/>`;
+    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*FRETS}" stroke="#9a7b3c" stroke-width="1.5"/>`;
   }
   for (let s = 0; s < STRINGS; s++) {
     for (let f = 1; f <= FRETS; f++) {
@@ -450,19 +451,19 @@ function buildDiagramSVG(chord, dim) {
   const { STRINGS, FRETS, CW, CH, PL, PT, W, H } = dim;
 
   let svg = `<svg class="diagram-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
-  svg += `<rect x="${PL}" y="${PT}" width="${CW*(STRINGS-1)}" height="5" fill="#c8a96e" rx="2"/>`;
-  svg += `<rect x="${PL}" y="${PT+7}" width="${CW*(STRINGS-1)}" height="2" fill="#c8a96e" rx="1"/>`;
+  svg += `<rect x="${PL}" y="${PT}" width="${CW*(STRINGS-1)}" height="5" fill="#374151" rx="2"/>`;
+  svg += `<rect x="${PL}" y="${PT+7}" width="${CW*(STRINGS-1)}" height="2" fill="#374151" rx="1"/>`;
   for (let f = 1; f <= FRETS; f++) {
     const y = PT + f * CH;
-    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*(STRINGS-1)}" y2="${y}" stroke="#3a4a6a" stroke-width="1.5"/>`;
+    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*(STRINGS-1)}" y2="${y}" stroke="#9aa5b8" stroke-width="1.5"/>`;
   }
   for (let s = 0; s < STRINGS; s++) {
     const x = PL + s * CW;
-    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*FRETS}" stroke="#d4af6a" stroke-width="1.5"/>`;
+    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*FRETS}" stroke="#9a7b3c" stroke-width="1.5"/>`;
   }
   strings.forEach((label, s) => {
     const x = PL + s * CW;
-    const color = label === 'o' ? '#aed6f1' : '#e53935';
+    const color = label === 'o' ? '#1976d2' : '#e53935';
     svg += `<text x="${x}" y="${PT-10}" text-anchor="middle" fill="${color}" font-size="14" font-weight="700" font-family="Oswald">${label.toUpperCase()}</text>`;
   });
   barres.forEach(barre => {
@@ -527,10 +528,40 @@ setupQuizToggle('toggle-string-names', v => { quizShowNames = v; renderQuizFretb
 
 document.getElementById('btn-next-question').addEventListener('click', nextQuestion);
 
+// String selector (dropdown with checkboxes)
+const STRING_LABELS = ['e','B','G','D','A','E'];
+const stringBtn      = document.getElementById('btn-string-select');
+const stringDropdown = document.getElementById('string-dropdown');
+
+stringBtn.addEventListener('click', () => {
+  stringBtn.classList.toggle('open');
+  stringDropdown.classList.toggle('open');
+});
+
+stringDropdown.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+  cb.addEventListener('change', () => {
+    const checked = [...stringDropdown.querySelectorAll('input:checked')].map(c => +c.dataset.string);
+    if (checked.length === 0) {       // at least one string must stay selected
+      cb.checked = true;
+      return;
+    }
+    quizStrings = checked.sort((x, y) => x - y);
+    updateStringSelectText();
+    quizFeedbackDots = [];
+    nextQuestion();
+  });
+});
+
+function updateStringSelectText() {
+  document.getElementById('string-select-text').textContent =
+    quizStrings.length === 6 ? 'All strings' : quizStrings.map(i => STRING_LABELS[i]).join(', ');
+}
+
 function getQuizPool() {
   const useFlat = quizAccidental === 'flat';
   const pool = [];
   for (let s = 0; s < 6; s++) {
+    if (!quizStrings.includes(s)) continue;
     for (let f = 0; f <= 12; f++) {
       const note = getNoteAt(s, f, useFlat);
       if (quizNoteType === 'natural' && !NATURAL_NOTES.includes(note)) continue;
@@ -583,6 +614,7 @@ function getAllCorrectPositions() {
   const useFlat = quizAccidental === 'flat';
   const positions = [];
   for (let s = 0; s < 6; s++) {
+    if (!quizStrings.includes(s)) continue;
     for (let f = 0; f <= 12; f++) {
       if (getNoteAt(s, f, useFlat) === quizQuestion.note) {
         positions.push({ string: s, fret: f });
@@ -661,13 +693,13 @@ function renderQuizFretboard() {
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;touch-action:none;" id="quiz-fb-svg">`;
 
-  svg += `<rect width="${W}" height="${H}" fill="#12172a" rx="8"/>`;
+  svg += `<rect width="${W}" height="${H}" fill="#eef2f8" rx="8"/>`;
 
   // Fret lines
   for (let f = 0; f <= FRETS; f++) {
     const x = PL + f * CW;
     const w = f === 0 ? 3 : 1;
-    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*(STRINGS-1)}" stroke="#3a4a6a" stroke-width="${w}"/>`;
+    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*(STRINGS-1)}" stroke="#9aa5b8" stroke-width="${w}"/>`;
   }
 
   // String lines — string 0 (high e) at top, string 5 (low E) at bottom
@@ -675,43 +707,46 @@ function renderQuizFretboard() {
   for (let s = 0; s < STRINGS; s++) {
     const y = PT + s * CH;
     const thick = 0.8 + s * 0.4; // s=0 (high e) thin, s=5 (low E) thick
-    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*FRETS}" y2="${y}" stroke="#d4af6a" stroke-width="${thick}"/>`;
+    const op = quizStrings.includes(s) ? 1 : 0.2;
+    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*FRETS}" y2="${y}" stroke="#9a7b3c" stroke-width="${thick}" opacity="${op}"/>`;
   }
 
   // Fret markers
   [3,5,7,9].forEach(f => {
     const x = PL + (f - 0.5) * CW;
     const y = PT + CH * (STRINGS - 1) / 2;
-    svg += `<circle cx="${x}" cy="${y}" r="4" fill="#2e3f60"/>`;
+    svg += `<circle cx="${x}" cy="${y}" r="4" fill="#cfd7e4"/>`;
   });
   const x12 = PL + 11.5 * CW;
-  svg += `<circle cx="${x12}" cy="${PT + CH}" r="4" fill="#2e3f60"/>`;
-  svg += `<circle cx="${x12}" cy="${PT + CH*(STRINGS-2)}" r="4" fill="#2e3f60"/>`;
+  svg += `<circle cx="${x12}" cy="${PT + CH}" r="4" fill="#cfd7e4"/>`;
+  svg += `<circle cx="${x12}" cy="${PT + CH*(STRINGS-2)}" r="4" fill="#cfd7e4"/>`;
 
   // String names on left
   if (showNames) {
     STRING_NAMES.forEach((name, s) => {
       const y = PT + s * CH;
-      svg += `<text x="${PL - 6}" y="${y + 5}" text-anchor="middle" fill="#8892a4" font-size="11" font-family="Oswald" font-weight="700">${name}</text>`;
+      const op = quizStrings.includes(s) ? 1 : 0.3;
+      svg += `<text x="${PL - 6}" y="${y + 5}" text-anchor="middle" fill="#6b7280" font-size="11" font-family="Oswald" font-weight="700" opacity="${op}">${name}</text>`;
     });
   }
 
   // Fret numbers at bottom
   for (let f = 1; f <= FRETS; f++) {
     const x = PL + (f - 0.5) * CW;
-    svg += `<text x="${x}" y="${PT + CH*(STRINGS-1) + 16}" text-anchor="middle" fill="#8892a4" font-size="10" font-family="Oswald">${f}</text>`;
+    svg += `<text x="${x}" y="${PT + CH*(STRINGS-1) + 16}" text-anchor="middle" fill="#6b7280" font-size="10" font-family="Oswald">${f}</text>`;
   }
 
   // Highlight question position (mode 1)
   if (quizType === 'name' && quizQuestion) {
     const markX = quizQuestion.fret === 0 ? PL - 8 : PL + (quizQuestion.fret - 0.5) * CW;
     const markY = PT + quizQuestion.string * CH;
-    svg += `<circle cx="${markX}" cy="${markY}" r="10" fill="none" stroke="#e94560" stroke-width="2.5"/>`;
+    svg += `<circle cx="${markX}" cy="${markY}" r="10" fill="none" stroke="#1976d2" stroke-width="2.5"/>`;
   }
 
   // Tap zones (mode 2 + findall)
   if (quizType === 'find' || quizType === 'findall') {
     for (let s = 0; s < STRINGS; s++) {
+      if (!quizStrings.includes(s)) continue; // only selected strings are tappable
       svg += `<rect x="${PL - CW}" y="${PT + s*CH - CH/2}" width="${CW}" height="${CH}" fill="transparent" class="fb-tap" data-s="${s}" data-f="0"/>`;
       for (let f = 1; f <= FRETS; f++) {
         const x = PL + (f-1) * CW;

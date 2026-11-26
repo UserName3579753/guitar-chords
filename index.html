@@ -1,13 +1,14 @@
-<!-- v2.1 - added fretboard quiz -->
+<!-- v2.2 - light theme + string selector in quiz -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Guitar Chords</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-title" content="Guitar Chords" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
@@ -169,6 +170,20 @@
                 <button class="mini-btn" data-val="find">Find it</button>
                 <button class="mini-btn" data-val="findall">Find all</button>
               </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Strings</span>
+              <button class="string-select-btn" id="btn-string-select" type="button">
+                <span id="string-select-text">All strings</span><span class="string-select-arrow">▼</span>
+              </button>
+            </div>
+            <div class="string-dropdown" id="string-dropdown">
+              <label class="string-option"><input type="checkbox" data-string="0" checked /> 1st (e)</label>
+              <label class="string-option"><input type="checkbox" data-string="1" checked /> 2nd (B)</label>
+              <label class="string-option"><input type="checkbox" data-string="2" checked /> 3rd (G)</label>
+              <label class="string-option"><input type="checkbox" data-string="3" checked /> 4th (D)</label>
+              <label class="string-option"><input type="checkbox" data-string="4" checked /> 5th (A)</label>
+              <label class="string-option"><input type="checkbox" data-string="5" checked /> 6th (E)</label>
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Notes</span>

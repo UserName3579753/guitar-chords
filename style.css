@@ -1,20 +1,21 @@
-/* v2.1 - added fretboard quiz */
+/* v2.2 - light theme + string selector in quiz */
 :root {
-  --bg: #1a1a2e;
-  --bg2: #16213e;
-  --bg3: #0f3460;
-  --accent: #e94560;
-  --text: #eaeaea;
-  --text-muted: #8892a4;
-  --card: #1e2a45;
-  --border: #2e3f60;
+  --bg: #f4f6fa;
+  --bg2: #ffffff;
+  --bg3: #e3eefc;
+  --accent: #1976d2;
+  --accent-dark: #1259a8;
+  --text: #1f2937;
+  --text-muted: #6b7280;
+  --card: #ffffff;
+  --border: #d5dbe5;
   --red: #e53935;
   --green: #43a047;
   --blue: #1e88e5;
   --yellow: #f9a825;
   --gray: #555;
   --radius: 14px;
-  --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  --shadow: 0 6px 24px rgba(31,41,55,0.12);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -46,7 +47,7 @@ html, body {
    ===================== */
 .login-bg {
   position: absolute; inset: 0;
-  background: radial-gradient(ellipse at 30% 20%, #0f3460 0%, #1a1a2e 60%);
+  background: radial-gradient(ellipse at 30% 20%, #dbeafe 0%, #f4f6fa 65%);
 }
 .login-content {
   position: relative; z-index: 1;
@@ -60,13 +61,12 @@ html, body {
   font-size: 52px; font-weight: 700;
   text-align: center; line-height: 1.1;
   color: var(--text);
-  text-shadow: 0 2px 20px rgba(233,69,96,0.4);
 }
 .login-sub { color: var(--text-muted); font-size: 16px; margin-bottom: 20px; }
 .btn-login {
   display: flex; align-items: center; gap: 12px;
   background: white; color: #333;
-  border: none; border-radius: 50px;
+  border: 1px solid var(--border); border-radius: 50px;
   padding: 14px 28px; font-size: 16px; font-weight: 600;
   cursor: pointer; box-shadow: var(--shadow);
 }
@@ -77,7 +77,7 @@ html, body {
    ===================== */
 .top-bar {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 52px 20px 14px;
+  padding: calc(env(safe-area-inset-top) + 14px) 20px 14px;
   background: var(--bg2);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -106,7 +106,7 @@ html, body {
   padding: 8px 16px; font-size: 15px; font-weight: 600;
   cursor: pointer;
 }
-.btn-save:active { background: #c73652; }
+.btn-save:active { background: var(--accent-dark); }
 
 /* =====================
    Home
@@ -150,7 +150,7 @@ html, body {
   font-size: 28px; font-weight: 600;
   padding: 22px 10px; cursor: pointer;
   transition: all 0.15s;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  box-shadow: 0 2px 8px rgba(31,41,55,0.08);
 }
 .note-btn:active { transform: scale(0.97); background: var(--bg3); }
 
@@ -164,7 +164,7 @@ html, body {
   font-size: 18px; font-weight: 600;
   padding: 18px 10px; cursor: pointer;
   transition: all 0.15s;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  box-shadow: 0 2px 8px rgba(31,41,55,0.08);
 }
 .btn-quiz-home:active { background: var(--accent); color: white; }
 
@@ -216,7 +216,7 @@ html, body {
    ===================== */
 .hand-fixed {
   flex-shrink: 0; background: var(--bg2);
-  border-top: 1px solid var(--border); padding: 8px 20px 28px;
+  border-top: 1px solid var(--border); padding: 8px 20px max(28px, calc(env(safe-area-inset-bottom) + 8px));
 }
 .hand-container { display: flex; align-items: center; gap: 12px; max-width: 380px; margin: 0 auto; }
 .hand-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; }
@@ -246,8 +246,8 @@ html, body {
   padding: 7px 14px; font-size: 13px; cursor: pointer;
 }
 .btn-delete-chord {
-  background: transparent; color: var(--accent);
-  border: 1px solid var(--accent); border-radius: 8px;
+  background: transparent; color: var(--red);
+  border: 1px solid var(--red); border-radius: 8px;
   padding: 7px 14px; font-size: 13px; cursor: pointer;
 }
 .manage-empty {
@@ -287,11 +287,11 @@ html, body {
   display: flex; align-items: center; justify-content: center;
   color: white; font-weight: 700; font-size: 16px;
   cursor: pointer; font-family: 'Oswald', sans-serif;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  box-shadow: 0 2px 8px rgba(31,41,55,0.2);
   transition: transform 0.1s, box-shadow 0.1s;
   border: 3px solid transparent; user-select: none;
 }
-.palette-dot.selected { border: 3px solid white; transform: scale(1.15); box-shadow: 0 0 0 3px rgba(255,255,255,0.3); }
+.palette-dot.selected { border: 3px solid var(--text); transform: scale(1.15); box-shadow: 0 0 0 3px rgba(25,118,210,0.3); }
 .palette-dot.red    { background: var(--red); }
 .palette-dot.green  { background: var(--green); }
 .palette-dot.blue   { background: var(--blue); }
@@ -306,8 +306,8 @@ html, body {
   cursor: pointer; border: none; background: none;
   color: var(--text-muted); transition: color 0.15s; font-family: 'Oswald', sans-serif;
 }
-.string-label-btn.open  { color: #aed6f1; }
-.string-label-btn.muted { color: var(--accent); }
+.string-label-btn.open  { color: var(--accent); }
+.string-label-btn.muted { color: var(--red); }
 .editor-diagram { position: relative; user-select: none; touch-action: none; }
 .editor-diagram svg { display: block; }
 
@@ -320,6 +320,8 @@ html, body {
 .quiz-layout {
   display: flex; flex-direction: row;
   width: 100%; height: 100%;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* Left panel */
@@ -334,7 +336,7 @@ html, body {
 }
 .quiz-topbar {
   display: flex; align-items: center; gap: 8px;
-  padding: 44px 12px 10px;
+  padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
   background: var(--bg2);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
@@ -420,7 +422,7 @@ html, body {
   cursor: pointer; width: calc(100% - 24px);
   font-family: 'Source Sans 3', sans-serif;
 }
-.btn-next:active { background: #c73652; }
+.btn-next:active { background: var(--accent-dark); }
 .btn-next:disabled {
   background: var(--border);
   color: var(--text-muted);
@@ -450,3 +452,46 @@ html, body {
   display: flex; align-items: center; justify-content: center;
 }
 .quiz-fretboard-container svg { max-width: 100%; max-height: 100%; }
+
+
+/* =====================
+   Quiz: string selector (dropdown)
+   ===================== */
+.string-select-btn {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--card);
+  border: 1px solid var(--border); border-radius: 50px;
+  color: var(--text);
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 12px; font-weight: 600;
+  padding: 6px 12px; cursor: pointer;
+  max-width: 60%;
+}
+.string-select-btn span:first-child {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.string-select-arrow { font-size: 10px; color: var(--text-muted); transition: transform 0.2s; }
+.string-select-btn.open .string-select-arrow { transform: rotate(180deg); }
+.string-dropdown {
+  display: none;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-top: -2px;
+  padding: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.string-dropdown.open { display: grid; }
+.string-option {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 6px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; color: var(--text);
+  cursor: pointer; user-select: none;
+}
+.string-option:active { background: var(--bg3); }
+.string-option input {
+  width: 20px; height: 20px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
