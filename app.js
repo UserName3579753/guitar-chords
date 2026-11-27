@@ -1,9 +1,12 @@
-// v2.5 - light theme colors + string selection in quiz
+// v3.0 - quiz moved to quiz.js / chordquiz.js; favorites, copy, undo, play
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { enterQuiz } from './quiz.js';
+import { enterChordQuiz, computePositions } from './chordquiz.js';
+import { playChord, stopAll } from './sound.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyBU2IUXo1n2wq-pAjvGJew-MA1FnrzuK6Y",
@@ -36,23 +39,6 @@ const E = { STRINGS:6, FRETS:5, CW:44, CH:48, PL:28, PT:14, PR:14, PB:10 };
 E.W = E.PL + E.CW*(E.STRINGS-1) + E.PR;
 E.H = E.PT + E.CH*E.FRETS + E.PB;
 
-// Fretboard: string 0 = high e (top), string 5 = low E (bottom)
-// OPEN_NOTES ordered high to low: e B G D A E
-const OPEN_NOTES = [4, 11, 7, 2, 9, 4]; // e B G D A E as semitone indices (0=C)
-const NOTES_SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const NOTES_FLAT  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
-const NATURAL_NOTES = ['C','D','E','F','G','A','B'];
-const STRING_NAMES = ['e','B','G','D','A','E']; // high to low
-
-function getNoteAt(string, fret, useFlat) {
-  const semitone = (OPEN_NOTES[string] + fret) % 12;
-  return useFlat ? NOTES_FLAT[semitone] : NOTES_SHARP[semitone];
-}
-
-function isNatural(note) {
-  return NATURAL_NOTES.includes(note.replace('#','').replace('b',''));
-}
-
 // =====================
 // State
 // =====================
@@ -70,21 +56,13 @@ let editorBarres   = [];
 let selectedFinger = null;
 let touchStartPos  = null;
 let touchMoved     = false;
-
-// Quiz state
-let quizType       = 'name';
-let quizNoteType   = 'natural';
-let quizAccidental = 'sharp';
-let quizShowNames  = 'show';
-let quizQuestion   = null;
-let quizAnswered   = false;
-let quizFeedbackDots = [];
-let quizStrings    = [0, 1, 2, 3, 4, 5]; // selected strings (0 = high e ... 5 = low E). Resets on app start.
+let undoStack      = [];   // snapshots for the Undo button
 
 // =====================
 // Screen navigation
 // =====================
 window.showScreen = function(name) {
+  stopAll();
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + name).classList.add('active');
 };
@@ -135,10 +113,28 @@ document.querySelectorAll('.note-btn').forEach(btn => {
   });
 });
 
-// Quiz button
+// Quiz buttons (the quiz code lives in quiz.js and chordquiz.js)
 document.getElementById('btn-quiz').addEventListener('click', () => {
-  showScreen('quiz');
-  nextQuestion();
+  enterQuiz();
+});
+
+document.getElementById('btn-chordquiz').addEventListener('click', async () => {
+  try {
+    await ensureChordsLoaded();
+    enterChordQuiz(allChords);
+  } catch (e) {
+    alert('Could not load your chords: ' + e.message);
+  }
+});
+
+// Favorites button
+document.getElementById('btn-favorites').addEventListener('click', async () => {
+  try {
+    await ensureChordsLoaded();
+    showViewScreen(null, true);
+  } catch (e) {
+    alert('Could not load your chords: ' + e.message);
+  }
 });
 
 // =====================
@@ -159,46 +155,124 @@ async function ensureChordsLoaded(forceReload = false) {
 }
 
 // =====================
+// Small helpers for the chord screens
+// =====================
+function toast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function makeEl(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls)  e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// Favorites: a star on each chord, saved as "favorite: true/false" on the chord in Firestore
+function setStar(btn, on) {
+  btn.textContent = on ? '★' : '☆';
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-label', on ? 'Remove from favorites' : 'Add to favorites');
+}
+function makeStar(chord) {
+  const btn = makeEl('button', 'btn-star');
+  btn.type = 'button';
+  setStar(btn, chord.favorite === true);
+  btn.addEventListener('click', () => toggleFavorite(chord, btn));
+  return btn;
+}
+async function toggleFavorite(chord, btn) {
+  const newVal = chord.favorite !== true;
+  chord.favorite = newVal;
+  setStar(btn, newVal);
+  try {
+    await updateDoc(doc(db, 'chords', chord.id), { favorite: newVal });
+  } catch (e) {
+    chord.favorite = !newVal;           // could not save: put the star back
+    setStar(btn, !newVal);
+    toast('Could not save favorite. Check your connection.');
+  }
+}
+
+// Play: strum the chord (string 0 = low E ... 5 = high e, same as the diagrams)
+function chordFrets(chord) {
+  const frets = [-1, -1, -1, -1, -1, -1];
+  computePositions(chord).forEach(p => { frets[p.string] = p.fret; });
+  return frets;
+}
+function makePlayBtn(chord) {
+  const btn = makeEl('button', 'btn-play', '▶ Play');
+  btn.type = 'button';
+  btn.addEventListener('click', () => {
+    const frets = chordFrets(chord);
+    if (frets.every(f => f < 0)) { toast('This chord has no strings to play'); return; }
+    let ms = 0;
+    try { ms = playChord(frets); }
+    catch (e) { toast('Sound is not available on this device'); return; }
+    btn.classList.add('playing');
+    setTimeout(() => btn.classList.remove('playing'), ms + 700);
+  });
+  return btn;
+}
+
+// =====================
 // View screen
 // =====================
-function showViewScreen(scrollToNote) {
-  document.getElementById('chord-list-title').textContent = scrollToNote;
+// scrollToNote: which root note to scroll to. favoritesOnly: show only starred chords.
+function showViewScreen(scrollToNote, favoritesOnly = false) {
+  const list     = favoritesOnly ? allChords.filter(c => c.favorite === true) : allChords;
+  const titleEl  = document.getElementById('chord-list-title');
   const carousel = document.getElementById('chord-carousel');
   const dotsEl   = document.getElementById('scroll-dots');
+  titleEl.textContent = favoritesOnly ? '⭐ Favorites' : scrollToNote;
   carousel.innerHTML = '';
+  carousel.onscroll  = null;
+  carousel.scrollLeft = 0;
   dotsEl.innerHTML   = '';
 
-  if (allChords.length === 0) {
-    carousel.innerHTML = `<div class="chord-card"><div class="empty-state">
-      <p>No chords yet.<br/>Switch to Edit mode to add some!</p>
-    </div></div>`;
+  if (list.length === 0) {
+    carousel.innerHTML = favoritesOnly
+      ? `<div class="chord-card"><div class="empty-state">
+           <p>No favorites yet.<br/>Tap the ☆ on a chord to add it here.</p>
+         </div></div>`
+      : `<div class="chord-card"><div class="empty-state">
+           <p>No chords yet.<br/>Switch to Edit mode to add some!</p>
+         </div></div>`;
     showScreen('chords');
     return;
   }
 
-  allChords.forEach((chord) => {
-    const card = document.createElement('div');
-    card.className = 'chord-card';
+  list.forEach(chord => {
+    const card = makeEl('div', 'chord-card');
     card.dataset.note = chord.note;
-    card.innerHTML = `<div class="chord-card-name">${escapeHtml(chord.name)}</div>${buildDiagramSVG(chord, V)}`;
+    const head = makeEl('div', 'chord-card-head');
+    head.appendChild(makeEl('div', 'chord-card-name', chord.name));
+    head.appendChild(makeStar(chord));
+    head.appendChild(makePlayBtn(chord));
+    card.appendChild(head);
+    card.insertAdjacentHTML('beforeend', buildDiagramSVG(chord, V));
     carousel.appendChild(card);
   });
 
-  allChords.forEach((_, i) => {
-    const d = document.createElement('div');
-    d.className = 'scroll-dot' + (i === 0 ? ' active' : '');
+  list.forEach((_, i) => {
+    const d = makeEl('div', 'scroll-dot' + (i === 0 ? ' active' : ''));
     dotsEl.appendChild(d);
   });
 
-  carousel.addEventListener('scroll', () => {
+  carousel.onscroll = () => {
     const idx = Math.round(carousel.scrollLeft / carousel.clientWidth);
     document.querySelectorAll('.scroll-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
-    if (allChords[idx]) document.getElementById('chord-list-title').textContent = allChords[idx].note;
-  });
+    if (!favoritesOnly && list[idx]) titleEl.textContent = list[idx].note;
+  };
 
   showScreen('chords');
 
-  const targetIdx = allChords.findIndex(c => c.note === scrollToNote);
+  const targetIdx = favoritesOnly ? -1 : list.findIndex(c => c.note === scrollToNote);
   if (targetIdx > 0) {
     requestAnimationFrame(() => {
       carousel.scrollLeft = targetIdx * carousel.clientWidth;
@@ -220,19 +294,26 @@ function showManageScreen(note) {
     list.innerHTML = `<div class="manage-empty">No chords for ${note} yet.<br/>Tap "+ New" to add one.</div>`;
   } else {
     noteChords.forEach(chord => {
-      const item = document.createElement('div');
-      item.className = 'manage-item';
-      item.innerHTML = `
-        <div>
-          <div class="manage-item-name">${escapeHtml(chord.name)}</div>
-          <div class="manage-item-note">${chord.note}</div>
-        </div>
-        <div class="manage-item-actions">
-          <button class="btn-edit-chord">✏️ Edit</button>
-          <button class="btn-delete-chord">🗑 Delete</button>
-        </div>`;
-      item.querySelector('.btn-edit-chord').addEventListener('click', () => openEditor(chord));
-      item.querySelector('.btn-delete-chord').addEventListener('click', () => deleteChord(chord));
+      const item = makeEl('div', 'manage-item');
+
+      const main = makeEl('div', 'manage-item-main');
+      main.appendChild(makeStar(chord));
+      const txt = makeEl('div');
+      txt.appendChild(makeEl('div', 'manage-item-name', chord.name));
+      txt.appendChild(makeEl('div', 'manage-item-note', chord.note));
+      main.appendChild(txt);
+      item.appendChild(main);
+
+      const actions = makeEl('div', 'manage-item-actions');
+      const bEdit = makeEl('button', 'btn-edit-chord', '✏️ Edit');
+      const bCopy = makeEl('button', 'btn-copy-chord', '⧉ Copy');
+      const bDel  = makeEl('button', 'btn-delete-chord', '🗑 Delete');
+      bEdit.addEventListener('click', () => openEditor(chord));
+      bCopy.addEventListener('click', () => openEditor(chord, true));   // opens as a NEW chord
+      bDel.addEventListener('click',  () => deleteChord(chord));
+      actions.append(bEdit, bCopy, bDel);
+      item.appendChild(actions);
+
       list.appendChild(item);
     });
   }
@@ -254,14 +335,15 @@ async function deleteChord(chord) {
 // =====================
 // Editor
 // =====================
-window.openEditor = function(chord) {
-  editingChord   = chord;
+window.openEditor = function(chord, asCopy = false) {
+  editingChord   = asCopy ? null : chord;   // a copy is saved as a NEW chord
   selectedFinger = null;
+  undoStack      = [];
 
   if (chord) {
-    document.getElementById('edit-title').textContent = 'Edit Chord';
+    document.getElementById('edit-title').textContent = asCopy ? 'Copy of Chord' : 'Edit Chord';
     document.getElementById('edit-note').value = chord.note;
-    document.getElementById('edit-name').value = chord.name;
+    document.getElementById('edit-name').value = chord.name + (asCopy ? ' (copy)' : '');
     editorStrings = chord.strings ? [...chord.strings] : ['o','o','o','o','o','o'];
     editorDots    = chord.dots    ? chord.dots.map(d => ({...d}))   : [];
     editorBarres  = chord.barres  ? chord.barres.map(b => ({...b})) : [];
@@ -283,7 +365,30 @@ function renderEditor() {
   renderStringLabels();
   renderEditorDiagram();
   renderPalette();
+  updateUndoBtn();
 }
+
+// Undo: a snapshot is saved before every change to strings, dots and barres
+function pushUndo() {
+  undoStack.push({
+    strings: [...editorStrings],
+    dots:    editorDots.map(d => ({ ...d })),
+    barres:  editorBarres.map(b => ({ ...b }))
+  });
+  if (undoStack.length > 50) undoStack.shift();
+}
+function updateUndoBtn() {
+  document.getElementById('btn-undo').disabled = undoStack.length === 0;
+}
+function undoLast() {
+  const snap = undoStack.pop();
+  if (!snap) return;
+  editorStrings = snap.strings;
+  editorDots    = snap.dots;
+  editorBarres  = snap.barres;
+  renderEditor();
+}
+document.getElementById('btn-undo').addEventListener('click', undoLast);
 
 function renderPalette() {
   document.querySelectorAll('.palette-dot').forEach(d => {
@@ -308,6 +413,7 @@ function renderStringLabels() {
     btn.style.width  = E.CW + 'px';
     btn.style.height = '28px';
     btn.addEventListener('click', () => {
+      pushUndo();
       editorStrings[s] = editorStrings[s] === 'o' ? 'x' : 'o';
       renderEditor();
     });
@@ -364,10 +470,10 @@ function renderEditorDiagram() {
   const svgEl = container.querySelector('svg');
 
   container.querySelectorAll('.placed-dot').forEach(el => {
-    el.addEventListener('click', e => { e.stopPropagation(); editorDots.splice(+el.dataset.idx, 1); renderEditor(); });
+    el.addEventListener('click', e => { e.stopPropagation(); pushUndo(); editorDots.splice(+el.dataset.idx, 1); renderEditor(); });
   });
   container.querySelectorAll('.placed-barre').forEach(el => {
-    el.addEventListener('click', e => { e.stopPropagation(); editorBarres.splice(+el.dataset.idx, 1); renderEditor(); });
+    el.addEventListener('click', e => { e.stopPropagation(); pushUndo(); editorBarres.splice(+el.dataset.idx, 1); renderEditor(); });
   });
 
   svgEl.addEventListener('touchstart', e => {
@@ -420,6 +526,7 @@ function svgPoint(svgEl, clientX, clientY) {
 }
 
 function placeDot(string, fret, finger) {
+  pushUndo();
   const existing = editorDots.findIndex(d => d.string === string && d.fret === fret && d.finger === finger);
   if (existing >= 0) editorDots.splice(existing, 1);
   else {
@@ -430,6 +537,7 @@ function placeDot(string, fret, finger) {
 }
 
 function placeBarre(fret, s1, s2, finger) {
+  pushUndo();
   const fromString = Math.min(s1, s2);
   const toString   = Math.max(s1, s2);
   const existing = editorBarres.findIndex(b => b.fret === fret && b.finger === finger && b.fromString === fromString && b.toString === toString);
@@ -504,303 +612,6 @@ document.getElementById('btn-save-chord').addEventListener('click', async () => 
   await ensureChordsLoaded(true);
   showManageScreen(note);
 });
-
-// =====================
-// QUIZ
-// =====================
-
-// Quiz toggle handlers
-function setupQuizToggle(id, stateSetter) {
-  document.getElementById(id).querySelectorAll('.mini-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.getElementById(id).querySelectorAll('.mini-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      stateSetter(btn.dataset.val);
-      if (quizQuestion) renderQuizFretboard(); // re-render if question active
-    });
-  });
-}
-
-setupQuizToggle('toggle-quiz-type',    v => { quizType = v; quizFeedbackDots = []; nextQuestion(); });
-setupQuizToggle('toggle-note-type',    v => { quizNoteType = v; quizFeedbackDots = []; nextQuestion(); });
-setupQuizToggle('toggle-accidental',   v => { quizAccidental = v; quizFeedbackDots = []; nextQuestion(); });
-setupQuizToggle('toggle-string-names', v => { quizShowNames = v; renderQuizFretboard(); });
-
-document.getElementById('btn-next-question').addEventListener('click', nextQuestion);
-
-// String selector (dropdown with checkboxes)
-const STRING_LABELS = ['e','B','G','D','A','E'];
-const stringBtn      = document.getElementById('btn-string-select');
-const stringDropdown = document.getElementById('string-dropdown');
-
-stringBtn.addEventListener('click', () => {
-  stringBtn.classList.toggle('open');
-  stringDropdown.classList.toggle('open');
-});
-
-stringDropdown.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-  cb.addEventListener('change', () => {
-    const checked = [...stringDropdown.querySelectorAll('input:checked')].map(c => +c.dataset.string);
-    if (checked.length === 0) {       // at least one string must stay selected
-      cb.checked = true;
-      return;
-    }
-    quizStrings = checked.sort((x, y) => x - y);
-    updateStringSelectText();
-    quizFeedbackDots = [];
-    nextQuestion();
-  });
-});
-
-function updateStringSelectText() {
-  document.getElementById('string-select-text').textContent =
-    quizStrings.length === 6 ? 'All strings' : quizStrings.map(i => STRING_LABELS[i]).join(', ');
-}
-
-function getQuizPool() {
-  const useFlat = quizAccidental === 'flat';
-  const pool = [];
-  for (let s = 0; s < 6; s++) {
-    if (!quizStrings.includes(s)) continue;
-    for (let f = 0; f <= 12; f++) {
-      const note = getNoteAt(s, f, useFlat);
-      if (quizNoteType === 'natural' && !NATURAL_NOTES.includes(note)) continue;
-      pool.push({ string: s, fret: f, note });
-    }
-  }
-  return pool;
-}
-
-function nextQuestion() {
-  quizAnswered = false;
-  quizFeedbackDots = [];
-  const pool = getQuizPool();
-
-  if (quizType === 'findall') {
-    // Pick a random note name and ask user to find ALL positions
-    const useFlat = quizAccidental === 'flat';
-    const notePool = quizNoteType === 'natural' ? NATURAL_NOTES :
-      (useFlat ? [...new Set(NOTES_FLAT)] : [...new Set(NOTES_SHARP)]);
-    const randomNote = notePool[Math.floor(Math.random() * notePool.length)];
-    quizQuestion = { note: randomNote };
-    document.getElementById('quiz-question').textContent =
-      `Find all ${randomNote} on the fretboard`;
-    document.getElementById('quiz-answer-panel').innerHTML = '';
-    updateFindAllCounter();
-  } else {
-    quizQuestion = pool[Math.floor(Math.random() * pool.length)];
-    const useFlat = quizAccidental === 'flat';
-    const stringName = STRING_NAMES[quizQuestion.string];
-    const fretDesc = quizQuestion.fret === 0 ? 'open string' : `fret ${quizQuestion.fret}`;
-    const ordinals = ['1st','2nd','3rd','4th','5th','6th'];
-
-    if (quizType === 'name') {
-      document.getElementById('quiz-question').textContent =
-        `${ordinals[quizQuestion.string]} string (${stringName}), ${fretDesc} — what note is this?`;
-      renderAnswerPanel();
-    } else {
-      document.getElementById('quiz-question').textContent =
-        `Find ${quizQuestion.note} on the fretboard`;
-      document.getElementById('quiz-answer-panel').innerHTML = '';
-    }
-    document.getElementById('quiz-counter').style.display = 'none';
-  }
-
-  updateNextButton();
-  renderQuizFretboard();
-}
-
-function getAllCorrectPositions() {
-  const useFlat = quizAccidental === 'flat';
-  const positions = [];
-  for (let s = 0; s < 6; s++) {
-    if (!quizStrings.includes(s)) continue;
-    for (let f = 0; f <= 12; f++) {
-      if (getNoteAt(s, f, useFlat) === quizQuestion.note) {
-        positions.push({ string: s, fret: f });
-      }
-    }
-  }
-  return positions;
-}
-
-function updateFindAllCounter() {
-  if (quizType !== 'findall') return;
-  const total = getAllCorrectPositions().length;
-  const found = quizFeedbackDots.filter(d => d.color === 'green').length;
-  const counter = document.getElementById('quiz-counter');
-  counter.style.display = 'block';
-  counter.textContent = `${found} / ${total} found`;
-}
-
-function updateNextButton() {
-  const btn = document.getElementById('btn-next-question');
-  if (quizType === 'findall') {
-    const total = getAllCorrectPositions().length;
-    const found = quizFeedbackDots.filter(d => d.color === 'green').length;
-    btn.disabled = found < total;
-  } else {
-    btn.disabled = false;
-  }
-}
-
-
-function renderAnswerPanel() {
-  const useFlat = quizAccidental === 'flat';
-  const notes = useFlat ? NOTES_FLAT : NOTES_SHARP;
-  const pool = quizNoteType === 'natural' ? NATURAL_NOTES : notes;
-
-  const panel = document.getElementById('quiz-answer-panel');
-  panel.innerHTML = '';
-
-  pool.forEach(note => {
-    const btn = document.createElement('button');
-    btn.className = 'quiz-answer-btn';
-    btn.textContent = note;
-    btn.addEventListener('click', () => {
-      if (btn.classList.contains('correct')) return;
-      const correct = note === quizQuestion.note;
-      if (correct) {
-        btn.classList.add('correct');
-        quizAnswered = true;
-        renderQuizFretboard();
-      } else {
-        btn.classList.add('wrong');
-      }
-    });
-    panel.appendChild(btn);
-  });
-}
-
-// =====================
-// Quiz fretboard SVG
-// =====================
-function renderQuizFretboard() {
-  const container = document.getElementById('quiz-fretboard-container');
-  const useFlat   = quizAccidental === 'flat';
-  const showNames = quizShowNames === 'show';
-
-  const STRINGS = 6;
-  const FRETS   = 12;
-  const CW = 44;
-  const CH = 32;
-  const PL = showNames ? 28 : 14;
-  const PT = 28;
-  const PR = 14;
-  const PB = 20;
-  const W  = PL + CW * FRETS + PR;
-  const H  = PT + CH * (STRINGS - 1) + PB;
-
-  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;touch-action:none;" id="quiz-fb-svg">`;
-
-  svg += `<rect width="${W}" height="${H}" fill="#eef2f8" rx="8"/>`;
-
-  // Fret lines
-  for (let f = 0; f <= FRETS; f++) {
-    const x = PL + f * CW;
-    const w = f === 0 ? 3 : 1;
-    svg += `<line x1="${x}" y1="${PT}" x2="${x}" y2="${PT+CH*(STRINGS-1)}" stroke="#9aa5b8" stroke-width="${w}"/>`;
-  }
-
-  // String lines — string 0 (high e) at top, string 5 (low E) at bottom
-  // Thickness increases bottom to top (low E thickest at bottom)
-  for (let s = 0; s < STRINGS; s++) {
-    const y = PT + s * CH;
-    const thick = 0.8 + s * 0.4; // s=0 (high e) thin, s=5 (low E) thick
-    const op = quizStrings.includes(s) ? 1 : 0.2;
-    svg += `<line x1="${PL}" y1="${y}" x2="${PL+CW*FRETS}" y2="${y}" stroke="#9a7b3c" stroke-width="${thick}" opacity="${op}"/>`;
-  }
-
-  // Fret markers
-  [3,5,7,9].forEach(f => {
-    const x = PL + (f - 0.5) * CW;
-    const y = PT + CH * (STRINGS - 1) / 2;
-    svg += `<circle cx="${x}" cy="${y}" r="4" fill="#cfd7e4"/>`;
-  });
-  const x12 = PL + 11.5 * CW;
-  svg += `<circle cx="${x12}" cy="${PT + CH}" r="4" fill="#cfd7e4"/>`;
-  svg += `<circle cx="${x12}" cy="${PT + CH*(STRINGS-2)}" r="4" fill="#cfd7e4"/>`;
-
-  // String names on left
-  if (showNames) {
-    STRING_NAMES.forEach((name, s) => {
-      const y = PT + s * CH;
-      const op = quizStrings.includes(s) ? 1 : 0.3;
-      svg += `<text x="${PL - 6}" y="${y + 5}" text-anchor="middle" fill="#6b7280" font-size="11" font-family="Oswald" font-weight="700" opacity="${op}">${name}</text>`;
-    });
-  }
-
-  // Fret numbers at bottom
-  for (let f = 1; f <= FRETS; f++) {
-    const x = PL + (f - 0.5) * CW;
-    svg += `<text x="${x}" y="${PT + CH*(STRINGS-1) + 16}" text-anchor="middle" fill="#6b7280" font-size="10" font-family="Oswald">${f}</text>`;
-  }
-
-  // Highlight question position (mode 1)
-  if (quizType === 'name' && quizQuestion) {
-    const markX = quizQuestion.fret === 0 ? PL - 8 : PL + (quizQuestion.fret - 0.5) * CW;
-    const markY = PT + quizQuestion.string * CH;
-    svg += `<circle cx="${markX}" cy="${markY}" r="10" fill="none" stroke="#1976d2" stroke-width="2.5"/>`;
-  }
-
-  // Tap zones (mode 2 + findall)
-  if (quizType === 'find' || quizType === 'findall') {
-    for (let s = 0; s < STRINGS; s++) {
-      if (!quizStrings.includes(s)) continue; // only selected strings are tappable
-      svg += `<rect x="${PL - CW}" y="${PT + s*CH - CH/2}" width="${CW}" height="${CH}" fill="transparent" class="fb-tap" data-s="${s}" data-f="0"/>`;
-      for (let f = 1; f <= FRETS; f++) {
-        const x = PL + (f-1) * CW;
-        const y = PT + s * CH - CH/2;
-        svg += `<rect x="${x}" y="${y}" width="${CW}" height="${CH}" fill="transparent" class="fb-tap" data-s="${s}" data-f="${f}"/>`;
-      }
-    }
-  }
-
-  // Persistent feedback dots
-  quizFeedbackDots.forEach(dot => {
-    const dx = dot.fret === 0 ? PL - 8 : PL + (dot.fret - 0.5) * CW;
-    const dy = PT + dot.string * CH;
-    const fill = dot.color === 'green' ? '#43a047' : '#e53935';
-    svg += `<circle cx="${dx}" cy="${dy}" r="10" fill="${fill}" opacity="0.85"/>`;
-  });
-
-  svg += '</svg>';
-  container.innerHTML = svg;
-
-  // Tap handlers for find and findall modes
-  if (quizType === 'find' || quizType === 'findall') {
-    container.querySelectorAll('.fb-tap').forEach(el => {
-      el.addEventListener('click', () => {
-        const s = +el.dataset.s;
-        const f = +el.dataset.f;
-
-        // Don't allow tapping already-marked green positions
-        const alreadyGreen = quizFeedbackDots.find(d => d.string === s && d.fret === f && d.color === 'green');
-        if (alreadyGreen) return;
-
-        if (quizType === 'find') {
-          if (quizAnswered) return;
-          const tappedNote = getNoteAt(s, f, useFlat);
-          const correct = tappedNote === quizQuestion.note;
-          quizFeedbackDots.push({ string: s, fret: f, color: correct ? 'green' : 'red' });
-          if (correct) quizAnswered = true;
-          renderQuizFretboard();
-
-        } else {
-          // findall mode
-          const tappedNote = getNoteAt(s, f, useFlat);
-          const correct = tappedNote === quizQuestion.note;
-          // Remove any existing red dot at this position
-          quizFeedbackDots = quizFeedbackDots.filter(d => !(d.string === s && d.fret === f));
-          quizFeedbackDots.push({ string: s, fret: f, color: correct ? 'green' : 'red' });
-          updateFindAllCounter();
-          updateNextButton();
-          renderQuizFretboard();
-        }
-      });
-    });
-  }
-}
 
 // =====================
 // Helpers

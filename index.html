@@ -1,4 +1,4 @@
-<!-- v2.2 - light theme + string selector in quiz -->
+<!-- v3.0 - favorites, copy, undo, quiz score/settings/hint, chord quiz, sound -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -54,7 +54,9 @@
           <button class="note-btn" data-note="F">F</button>
           <button class="note-btn" data-note="G">G</button>
         </div>
+        <button id="btn-favorites" class="btn-quiz-home">⭐ Favorites</button>
         <button id="btn-quiz" class="btn-quiz-home">🎓 Fretboard Quiz</button>
+        <button id="btn-chordquiz" class="btn-quiz-home">🎵 Chord Quiz</button>
       </div>
     </div>
 
@@ -98,7 +100,10 @@
       <div class="top-bar">
         <button class="btn-back" id="btn-edit-back">‹ Back</button>
         <h2 id="edit-title" class="top-bar-title">New Chord</h2>
-        <button id="btn-save-chord" class="btn-save">Save</button>
+        <div class="top-bar-right">
+          <button id="btn-undo" class="btn-undo" disabled>↶ Undo</button>
+          <button id="btn-save-chord" class="btn-save">Save</button>
+        </div>
       </div>
       <div class="edit-content">
         <div class="edit-fields">
@@ -154,15 +159,29 @@
     <div id="screen-quiz" class="screen">
       <div class="quiz-layout">
 
-        <!-- LEFT PANEL: question + controls -->
+        <!-- LEFT PANEL: score, settings, question, controls -->
         <div class="quiz-left">
           <div class="quiz-topbar">
-            <button class="btn-back" onclick="showScreen('home')">‹ Back</button>
+            <button class="btn-back" id="btn-quiz-back">‹ Back</button>
             <span class="quiz-title">Fretboard Quiz</span>
+            <button class="btn-sound" id="btn-quiz-sound" type="button" title="Sound on/off">🔊</button>
           </div>
 
-          <!-- Toggles -->
-          <div class="quiz-toggles">
+          <!-- Score line -->
+          <div class="quiz-scorebar" id="quiz-scorebar">
+            <span class="score-item">✓ <b id="score-correct">0</b> / <b id="score-total">0</b></span>
+            <span class="score-item"><b id="score-percent">–</b></span>
+            <span class="score-item score-streak" id="score-streak">🔥 0 in a row</span>
+          </div>
+
+          <!-- Collapsible settings -->
+          <button class="settings-toggle" id="btn-quiz-settings" type="button">
+            <span class="settings-toggle-main">⚙ Settings</span>
+            <span class="settings-summary" id="quiz-settings-summary"></span>
+            <span class="settings-arrow">▼</span>
+          </button>
+
+          <div class="quiz-toggles quiz-settings" id="quiz-settings">
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Quiz type</span>
               <div class="mini-toggle" id="toggle-quiz-type">
@@ -186,6 +205,42 @@
               <label class="string-option"><input type="checkbox" data-string="5" checked /> 6th (E)</label>
             </div>
             <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Frets</span>
+              <div class="fret-range">
+                <select id="sel-fret-from" class="mini-select">
+                  <option value="0">0</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12">12</option>
+                </select>
+                <span>to</span>
+                <select id="sel-fret-to" class="mini-select">
+                  <option value="0">0</option>
+                  <option value="1">1</option>
+                  <option value="2">2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                  <option value="6">6</option>
+                  <option value="7">7</option>
+                  <option value="8">8</option>
+                  <option value="9">9</option>
+                  <option value="10">10</option>
+                  <option value="11">11</option>
+                  <option value="12" selected>12</option>
+                </select>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Notes</span>
               <div class="mini-toggle" id="toggle-note-type">
                 <button class="mini-btn active" data-val="natural">Natural only</button>
@@ -206,6 +261,20 @@
                 <button class="mini-btn" data-val="hide">Hide</button>
               </div>
             </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Auto-next</span>
+              <div class="mini-toggle" id="toggle-autonext">
+                <button class="mini-btn active" data-val="off">Off</button>
+                <button class="mini-btn" data-val="on">On</button>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Smart</span>
+              <div class="mini-toggle" id="toggle-smart">
+                <button class="mini-btn active" data-val="on">On</button>
+                <button class="mini-btn" data-val="off">Off</button>
+              </div>
+            </div>
           </div>
 
           <!-- Question -->
@@ -213,11 +282,14 @@
             <p class="quiz-question" id="quiz-question">—</p>
           </div>
 
-          <!-- Answer buttons (tilstand 1: name the note) -->
+          <!-- Answer buttons (Name it) -->
           <div id="quiz-answer-panel" class="quiz-answer-panel"></div>
 
           <!-- Find-all counter -->
           <div id="quiz-counter" class="quiz-counter" style="display:none;"></div>
+
+          <!-- Hint (Find all) -->
+          <button id="btn-quiz-hint" class="btn-hint" type="button" style="display:none;">💡 Hint</button>
 
           <!-- Next button -->
           <button id="btn-next-question" class="btn-next">Next question ›</button>
@@ -230,6 +302,102 @@
 
       </div>
     </div>
+
+    <!-- Chord Quiz Screen (landscape) -->
+    <div id="screen-chordquiz" class="screen">
+      <div class="quiz-layout">
+
+        <!-- LEFT PANEL -->
+        <div class="quiz-left">
+          <div class="quiz-topbar">
+            <button class="btn-back" id="btn-cq-back">‹ Back</button>
+            <span class="quiz-title">Chord Quiz</span>
+            <button class="btn-sound" id="btn-cq-sound" type="button" title="Sound on/off">🔊</button>
+          </div>
+
+          <!-- Score line -->
+          <div class="quiz-scorebar" id="cq-scorebar">
+            <span class="score-item">✓ <b id="cq-score-correct">0</b> / <b id="cq-score-total">0</b></span>
+            <span class="score-item"><b id="cq-score-percent">–</b></span>
+            <span class="score-item score-streak" id="cq-score-streak">🔥 0 in a row</span>
+          </div>
+
+          <!-- Collapsible settings -->
+          <button class="settings-toggle" id="btn-cq-settings" type="button">
+            <span class="settings-toggle-main">⚙ Settings</span>
+            <span class="settings-summary" id="cq-settings-summary"></span>
+            <span class="settings-arrow">▼</span>
+          </button>
+
+          <div class="quiz-toggles quiz-settings" id="cq-settings">
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Chord name</span>
+              <div class="mini-toggle" id="toggle-cq-showname">
+                <button class="mini-btn active" data-val="show">Show</button>
+                <button class="mini-btn" data-val="hide">Hide</button>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Accidentals</span>
+              <div class="mini-toggle" id="toggle-cq-accidental">
+                <button class="mini-btn active" data-val="sharp">#</button>
+                <button class="mini-btn" data-val="flat">b</button>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Chords</span>
+              <div class="mini-toggle" id="toggle-cq-favs">
+                <button class="mini-btn active" data-val="all">All</button>
+                <button class="mini-btn" data-val="favs">★ Favorites</button>
+              </div>
+            </div>
+            <div class="quiz-toggle-row stack">
+              <span class="quiz-toggle-label">Root notes</span>
+              <div class="root-chips" id="cq-roots">
+                <button class="chip active" data-root="A" type="button">A</button>
+                <button class="chip active" data-root="B" type="button">B</button>
+                <button class="chip active" data-root="C" type="button">C</button>
+                <button class="chip active" data-root="D" type="button">D</button>
+                <button class="chip active" data-root="E" type="button">E</button>
+                <button class="chip active" data-root="F" type="button">F</button>
+                <button class="chip active" data-root="G" type="button">G</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chord name (can be hidden) -->
+          <div class="quiz-question-box">
+            <div class="cq-chord-name" id="cq-chord-name"></div>
+          </div>
+
+          <!-- Instruction -->
+          <div class="quiz-question-box" style="padding-top:0;">
+            <p class="quiz-question" id="cq-question">Tap a position, then its note</p>
+          </div>
+
+          <!-- Note buttons (built by JS) -->
+          <div id="cq-answer-panel" class="quiz-answer-panel"></div>
+
+          <!-- Found counter -->
+          <div id="cq-counter" class="quiz-counter" style="display:none;"></div>
+
+          <!-- Message when no chord matches the settings -->
+          <div id="cq-empty" class="cq-empty" style="display:none;"></div>
+
+          <!-- Next button -->
+          <button id="btn-cq-next" class="btn-next">Next chord ›</button>
+        </div>
+
+        <!-- RIGHT PANEL: chord diagram -->
+        <div class="quiz-right">
+          <div id="cq-diagram" class="cq-diagram-container"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Small message at the bottom -->
+    <div id="toast" class="toast"></div>
 
   </div>
   <script type="module" src="app.js"></script>

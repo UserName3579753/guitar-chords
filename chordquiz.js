@@ -1,0 +1,364 @@
+// chordquiz.js v1.0 - Chord Quiz (free choice: tap a position, then tap its note)
+// ---------------------------------------------------------------------------
+// Uses the chords you have saved. A chord is shown as a diagram. Every string
+// that sounds (fretted notes, barres and open strings) is a "position".
+// Muted strings (X) do not count.
+//
+// app.js needs:   import { enterChordQuiz } from './chordquiz.js';
+//                 button "btn-chordquiz" click -> await ensureChordsLoaded(); enterChordQuiz(allChords);
+//
+// Chord data (as stored in Firestore):
+//   strings: ['x','o','o','o','o','o']   index 0 = LOW E ... index 5 = HIGH e
+//   dots:    [{ string, fret, finger }]  string index as above, fret 1-5
+//   barres:  [{ fret, fromString, toString, finger }]
+//   favorite: true / false   (added by the star in app.js)
+// ---------------------------------------------------------------------------
+import { playChordString, unlockAudio, toggleSound, isSoundOn, isSoundSupported, stopAll } from './sound.js';
+
+const OPEN_MIDI   = [40, 45, 50, 55, 59, 64];   // E2 A2 D3 G3 B3 E4 (low -> high)
+const NOTES_SHARP = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NOTES_FLAT  = ['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const FINGER_COLORS = { '1': '#e53935', '2': '#43a047', '3': '#1e88e5', '4': '#f9a825', 'T': '#555555' };
+const ROOTS = ['A','B','C','D','E','F','G'];
+
+const $ = id => document.getElementById(id);
+
+// =====================
+// State (resets when the app is closed)
+// =====================
+const S = {
+  showName: true, accidental: 'sharp', favsOnly: false,
+  roots: new Set(ROOTS),
+  chords: [],            // all chords, handed over by app.js
+  chord: null,           // current chord
+  positions: [],         // [{ string, fret, semitone }]
+  selected: null,        // string index of the selected position
+  done: new Set(),       // string indexes that are answered correctly
+  attempted: new Set(),  // string indexes that have had a first attempt
+  flash: null,           // string index that blinks red
+  score: { correct: 0, total: 0, streak: 0 }
+};
+let audioUnlocked = false;
+let toastTimer = null;
+const noteBtns = {};     // note name -> button
+
+function toast(msg) {
+  const t = $('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+const noteName = semitone => (S.accidental === 'flat' ? NOTES_FLAT : NOTES_SHARP)[semitone];
+
+// =====================
+// Which strings sound, and which fret each one is played at
+// =====================
+export function computePositions(chord) {
+  const strings = chord.strings || ['o','o','o','o','o','o'];
+  const dots    = chord.dots    || [];
+  const barres  = chord.barres  || [];
+  const out = [];
+  for (let s = 0; s < 6; s++) {
+    if (String(strings[s]).toLowerCase() === 'x') continue;      // muted
+    let fret = 0;                                                // open unless fretted
+    dots.forEach(d => { if (d.string === s && d.fret > fret) fret = d.fret; });
+    barres.forEach(b => {
+      if (s >= b.fromString && s <= b.toString && b.fret > fret) fret = b.fret;
+    });
+    out.push({ string: s, fret, semitone: (OPEN_MIDI[s] + fret) % 12 });
+  }
+  return out;
+}
+
+function getPool() {
+  return S.chords.filter(c =>
+    S.roots.has(c.note) &&
+    (!S.favsOnly || c.favorite === true) &&
+    computePositions(c).length > 0);
+}
+
+// =====================
+// Score
+// =====================
+function recordResult(ok) {
+  S.score.total++;
+  if (ok) { S.score.correct++; S.score.streak++; } else S.score.streak = 0;
+  updateScore();
+}
+function updateScore() {
+  const { correct, total, streak } = S.score;
+  $('cq-score-correct').textContent = correct;
+  $('cq-score-total').textContent   = total;
+  $('cq-score-percent').textContent = total ? Math.round(correct / total * 100) + ' %' : '–';
+  $('cq-score-streak').textContent  = '🔥 ' + streak + ' in a row';
+  $('cq-score-streak').classList.toggle('hot', streak >= 3);
+}
+
+// =====================
+// Settings summary + sound button
+// =====================
+function updateSummary() {
+  const roots = S.roots.size === 7 ? 'all roots' : ROOTS.filter(r => S.roots.has(r)).join('');
+  $('cq-settings-summary').textContent =
+    `${S.showName ? 'Name shown' : 'Name hidden'} · ${S.accidental === 'flat' ? 'b' : '#'} · ` +
+    `${S.favsOnly ? '★ only' : 'All chords'} · ${roots}`;
+}
+function updateSoundBtn() {
+  const btn = $('btn-cq-sound');
+  btn.textContent = isSoundOn() ? '🔊' : '🔇';
+  btn.classList.toggle('off', !isSoundOn());
+}
+
+// =====================
+// Choosing the next chord
+// =====================
+function nextChord() {
+  const pool = getPool();
+  S.selected = null; S.flash = null;
+  S.done = new Set(); S.attempted = new Set();
+
+  const empty = $('cq-empty');
+  if (!pool.length) {
+    S.chord = null; S.positions = [];
+    empty.style.display = 'block';
+    empty.textContent = S.chords.length === 0
+      ? 'You have no chords yet. Add some in Edit mode first.'
+      : (S.favsOnly
+          ? 'No favorite chords match these settings. Tap the star on a chord, or change Settings.'
+          : 'No chords match these settings. Open Settings and select more root notes.');
+    $('cq-chord-name').textContent = '';
+    updateInfo(); renderDiagram();
+    return;
+  }
+  empty.style.display = 'none';
+
+  let cands = pool;
+  if (pool.length > 1 && S.chord) cands = pool.filter(c => c.id !== S.chord.id);
+  S.chord = cands[Math.floor(Math.random() * cands.length)];
+  S.positions = computePositions(S.chord);
+  $('cq-chord-name').textContent = S.chord.name || '';
+  updateInfo();
+  renderDiagram();
+}
+
+// Name visibility, counter, Next button
+function updateInfo() {
+  $('cq-chord-name').classList.toggle('hidden', !S.showName || !S.chord);
+  const counter = $('cq-counter');
+  if (S.chord) {
+    counter.style.display = 'block';
+    counter.textContent = `${S.done.size} / ${S.positions.length} matched`;
+  } else counter.style.display = 'none';
+  $('btn-cq-next').disabled = !S.chord || S.done.size < S.positions.length;
+  $('cq-question').textContent = !S.chord ? '—'
+    : (S.done.size >= S.positions.length ? 'Well done! Tap Next chord.'
+       : (S.selected === null ? 'Tap a position, then its note' : 'Now tap the note'));
+}
+
+// =====================
+// Answering
+// =====================
+function selectPosition(s) {
+  if (!S.chord || S.done.has(s)) return;
+  S.selected = (S.selected === s) ? null : s;
+  updateInfo();
+  renderDiagram();
+}
+
+function flashButton(note, cls) {
+  const b = noteBtns[note];
+  if (!b) return;
+  b.classList.add(cls);
+  setTimeout(() => b.classList.remove(cls), cls === 'wrong' ? 500 : 700);
+}
+
+function onNote(note) {
+  if (!S.chord) return;
+  if (S.selected === null) { toast('Tap a position in the diagram first'); return; }
+  const pos = S.positions.find(p => p.string === S.selected);
+  if (!pos || S.done.has(pos.string)) return;
+
+  const correct = noteName(pos.semitone) === note;
+  if (!S.attempted.has(pos.string)) {            // only the first attempt counts for the score
+    S.attempted.add(pos.string);
+    recordResult(correct);
+  }
+
+  if (correct) {
+    S.done.add(pos.string);
+    S.selected = null;
+    flashButton(note, 'correct');
+    playChordString(pos.string, pos.fret);
+    updateInfo();
+    renderDiagram();
+  } else {
+    S.flash = pos.string;
+    flashButton(note, 'wrong');
+    renderDiagram();
+    const id = pos.string;
+    setTimeout(() => { if (S.flash === id) { S.flash = null; renderDiagram(); } }, 600);
+  }
+}
+
+// =====================
+// Chord diagram (SVG) with tappable positions
+// =====================
+const D = { STRINGS: 6, FRETS: 5, CW: 44, CH: 56, PL: 34, PT: 46, PR: 20, PB: 14 };
+D.W = D.PL + D.CW * (D.STRINGS - 1) + D.PR;
+D.H = D.PT + D.CH * D.FRETS + D.PB;
+
+function renderDiagram() {
+  const box = $('cq-diagram');
+  if (!S.chord) { box.innerHTML = ''; return; }
+  const { STRINGS, FRETS, CW, CH, PL, PT, W, H } = D;
+  const strings = S.chord.strings || ['o','o','o','o','o','o'];
+  const dots    = S.chord.dots    || [];
+  const barres  = S.chord.barres  || [];
+  const cx = s => PL + s * CW;
+  const cy = f => PT + (f - 0.5) * CH;
+  const r  = CH * 0.34;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;">`;
+  // nut, frets, strings
+  svg += `<rect x="${PL}" y="${PT}" width="${CW * (STRINGS - 1)}" height="5" fill="#374151" rx="2"/>`;
+  svg += `<rect x="${PL}" y="${PT + 7}" width="${CW * (STRINGS - 1)}" height="2" fill="#374151" rx="1"/>`;
+  for (let f = 1; f <= FRETS; f++) {
+    svg += `<line x1="${PL}" y1="${PT + f * CH}" x2="${PL + CW * (STRINGS - 1)}" y2="${PT + f * CH}" stroke="#9aa5b8" stroke-width="1.5"/>`;
+  }
+  for (let s = 0; s < STRINGS; s++) {
+    svg += `<line x1="${cx(s)}" y1="${PT}" x2="${cx(s)}" y2="${PT + CH * FRETS}" stroke="#9a7b3c" stroke-width="1.5"/>`;
+  }
+  // X for muted strings (open strings are marked by the position markers below)
+  strings.forEach((v, s) => {
+    if (String(v).toLowerCase() === 'x') {
+      svg += `<text x="${cx(s)}" y="${PT - 14}" text-anchor="middle" fill="#e53935" font-size="16" font-weight="700" font-family="Oswald">X</text>`;
+    }
+  });
+  // fingering (barres first, then dots)
+  barres.forEach(b => {
+    const x1 = cx(b.fromString), x2 = cx(b.toString), y = cy(b.fret);
+    svg += `<rect x="${x1 - r}" y="${y - r}" width="${(x2 - x1) + r * 2}" height="${r * 2}" rx="${r}" fill="${FINGER_COLORS[b.finger] || '#888'}"/>`;
+  });
+  dots.forEach(d => {
+    svg += `<circle cx="${cx(d.string)}" cy="${cy(d.fret)}" r="${r}" fill="${FINGER_COLORS[d.finger] || '#888'}"/>`;
+  });
+
+  // Position markers: fretted -> on the dot, open -> above the nut
+  S.positions.forEach(p => {
+    const x = cx(p.string);
+    const y = p.fret === 0 ? PT - 18 : cy(p.fret);
+    const rr = p.fret === 0 ? 12 : r - 3;
+    let cls = 'cq-pos';
+    if (S.done.has(p.string)) cls += ' correct';
+    else if (S.flash === p.string) cls += ' wrong';
+    else if (S.selected === p.string) cls += ' selected';
+    const label = S.done.has(p.string) ? noteName(p.semitone) : '';
+    svg += `<g class="${cls}" data-s="${p.string}">`;
+    svg += `<circle class="cq-pos-bg" cx="${x}" cy="${y}" r="${rr}"/>`;
+    if (label) svg += `<text class="cq-pos-label" x="${x}" y="${y + 5}">${label}</text>`;
+    // large invisible touch area for the whole string
+    svg += `<rect x="${x - CW / 2}" y="${p.fret === 0 ? PT - 34 : y - CH / 2}" width="${CW}" height="${p.fret === 0 ? 34 : CH}" fill="transparent"/>`;
+    svg += `</g>`;
+  });
+  svg += '</svg>';
+  box.innerHTML = svg;
+}
+
+// One click listener for the diagram (the SVG is rebuilt every time)
+$('cq-diagram').addEventListener('click', e => {
+  const g = e.target.closest('.cq-pos');
+  if (g) selectPosition(+g.dataset.s);
+});
+
+// =====================
+// Note buttons (follow the # / b setting)
+// =====================
+function buildNoteButtons() {
+  const panel = $('cq-answer-panel');
+  panel.innerHTML = '';
+  Object.keys(noteBtns).forEach(k => delete noteBtns[k]);
+  (S.accidental === 'flat' ? NOTES_FLAT : NOTES_SHARP).forEach(note => {
+    const b = document.createElement('button');
+    b.className = 'quiz-answer-btn';
+    b.textContent = note;
+    b.addEventListener('click', () => onNote(note));
+    panel.appendChild(b);
+    noteBtns[note] = b;
+  });
+}
+
+// =====================
+// Settings: wiring
+// =====================
+function setupToggle(id, onChange) {
+  const box = $(id);
+  box.querySelectorAll('.mini-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      box.querySelectorAll('.mini-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      onChange(btn.dataset.val);
+      updateSummary();
+    });
+  });
+}
+setupToggle('toggle-cq-showname',   v => { S.showName = v === 'show'; updateInfo(); });
+setupToggle('toggle-cq-accidental', v => { S.accidental = v === 'flat' ? 'flat' : 'sharp'; buildNoteButtons(); nextChord(); });
+setupToggle('toggle-cq-favs',       v => { S.favsOnly = v === 'favs'; nextChord(); });
+
+$('cq-roots').querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const root = chip.dataset.root;
+    if (S.roots.has(root)) {
+      if (S.roots.size === 1) { toast('Keep at least one root note selected'); return; }
+      S.roots.delete(root); chip.classList.remove('active');
+    } else {
+      S.roots.add(root); chip.classList.add('active');
+    }
+    updateSummary();
+    nextChord();
+  });
+});
+
+$('btn-cq-settings').addEventListener('click', () => {
+  $('btn-cq-settings').classList.toggle('open');
+  $('cq-settings').classList.toggle('open');
+});
+
+// =====================
+// Buttons
+// =====================
+$('btn-cq-next').addEventListener('click', nextChord);
+
+$('btn-cq-sound').addEventListener('click', () => {
+  unlockAudio();
+  const on = toggleSound();
+  updateSoundBtn();
+  if (on) toast('Sound on. If you hear nothing, check that the iPhone ring switch is not on silent.');
+});
+
+$('btn-cq-back').addEventListener('click', () => {
+  stopAll();
+  S.score = { correct: 0, total: 0, streak: 0 };    // forgotten when you leave
+  S.chord = null;
+  window.showScreen('home');
+});
+
+// =====================
+// Entry point (called from app.js)
+// =====================
+export function enterChordQuiz(chords) {
+  if (!audioUnlocked) { unlockAudio(); audioUnlocked = true; }   // runs inside a tap
+  S.chords = Array.isArray(chords) ? chords : [];
+  S.chord = null;
+  S.score = { correct: 0, total: 0, streak: 0 };
+  $('btn-cq-sound').style.display = isSoundSupported() ? '' : 'none';
+  updateScore();
+  updateSoundBtn();
+  updateSummary();
+  buildNoteButtons();
+  window.showScreen('chordquiz');
+  nextChord();
+}
