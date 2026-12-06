@@ -127,3 +127,10 @@ Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (https://github.com/fa
 
 ## Tech
 Vanilla HTML/CSS/JS, ES modules, Firebase Auth + Firestore, PWA manifest. No build step.
+
+
+## What changed in this update
+- **Sound no longer disappears** after the app has been unused for a long time or after visiting another app (`sound.js` v2.2). Every tap wakes the sound engine, and if iOS has killed it, a new one is built automatically.
+- **Ear Quiz: Find the chord:** chord buttons wrap over several rows (no sideways swiping), Favorites on by default, Auto-next and Help after 2 wrong off by default, and "Again" always works (also after a correct answer).
+- **Chord Quiz:** Favorites on by default.
+- **Ear Quiz: Find the note:** Help after 2 wrong off by default, "Again" always works.

@@ -329,8 +329,8 @@
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Chords</span>
               <div class="mini-toggle" id="toggle-cq-favs">
-                <button class="mini-btn active" data-val="all">All</button>
-                <button class="mini-btn" data-val="favs">★ Favorites</button>
+                <button class="mini-btn" data-val="all">All</button>
+                <button class="mini-btn active" data-val="favs">★ Favorites</button>
               </div>
             </div>
             <div class="quiz-toggle-row stack">
@@ -421,7 +421,7 @@
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Help after 2 wrong</span>
-              <div class="mini-toggle" id="en-t-help"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+              <div class="mini-toggle" id="en-t-help"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Hear tapped notes</span>
@@ -505,7 +505,7 @@
             <div class="ls-settings-head"><b>⚙ Settings</b><span id="ec-settings-summary"></span></div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Chords</span>
-              <div class="mini-toggle" id="ec-t-favs"><button class="mini-btn active" data-val="all">All</button><button class="mini-btn" data-val="favs">★ Favorites</button></div>
+              <div class="mini-toggle" id="ec-t-favs"><button class="mini-btn" data-val="all">All</button><button class="mini-btn active" data-val="favs">★ Favorites</button></div>
             </div>
             <div class="quiz-toggle-row stack">
               <span class="quiz-toggle-label">Root notes</span>
@@ -513,11 +513,11 @@
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Auto-next</span>
-              <div class="mini-toggle" id="ec-t-autonext"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+              <div class="mini-toggle" id="ec-t-autonext"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Help after 2 wrong</span>
-              <div class="mini-toggle" id="ec-t-help"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+              <div class="mini-toggle" id="ec-t-help"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Diagram after answer</span>
@@ -537,6 +537,8 @@
           <div id="ec-diagram" class="cq-diagram-container"></div>
         </div>
 
+        <div id="ec-answer-panel" class="ls-answers ec-answers"></div>
+
         <div class="ls-bottom">
           <button id="ec-replay" class="ls-replay" type="button">🔁 Again</button>
           <div class="ls-group ls-group-fixed">
@@ -551,7 +553,6 @@
               </div>
             </div>
           </div>
-          <div id="ec-answer-panel" class="ls-answers"></div>
           <button id="ec-hint" class="ls-hint" type="button">💡</button>
           <button id="btn-ec-next" class="ls-next" type="button">Next ›</button>
         </div>

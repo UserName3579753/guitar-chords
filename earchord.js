@@ -1,4 +1,5 @@
-// earchord.js v1.1 - Ear Quiz: Find the chord (landscape layout: settings fold down, repeat in the bottom bar)
+// earchord.js v1.2 - Ear Quiz: Find the chord (landscape layout: settings fold down, repeat in the bottom bar)
+// v1.2: chord buttons wrap over several rows, Favorites on / Auto-next off / Help off by default, "Again" always works
 // ---------------------------------------------------------------------------
 // The app strums one of YOUR saved chords. You find it on your guitar and tap
 // its name. After the answer the diagram is shown (can be switched off).
@@ -18,8 +19,8 @@ const FINGER_COLORS = { '1': '#e53935', '2': '#43a047', '3': '#1e88e5', '4': '#f
 const AUTO_NEXT_MS = 1800;
 
 const S = {
-  favsOnly: false, roots: new Set(ROOTS),
-  autoNext: true, help: true, showDiagram: true,
+  favsOnly: true, roots: new Set(ROOTS),
+  autoNext: false, help: false, showDiagram: true,
   chords: [], chord: null, answered: false, wrong: 0, scored: false, hinted: false,
   qid: 0, timer: null,
   score: { correct: 0, total: 0, streak: 0 }
@@ -40,6 +41,12 @@ function strum() {
   try { playChord(chordFrets(S.chord)); } catch (e) { toast('Sound is not available on this device'); }
 }
 function hearQuestion() { if (!S.chord || S.answered || !isLandscape()) return; strum(); rep.start(); }   // the quiz only runs with the phone sideways
+// "Again" button: works at any time, also after a correct answer (then it only plays - and holds back Auto-next so you can listen)
+function replayChord() {
+  if (!S.chord || !isLandscape()) return;
+  if (S.answered) { clearAutoNext(); strum(); return; }
+  hearQuestion();
+}
 
 function clearAutoNext() { if (S.timer) { clearTimeout(S.timer); S.timer = null; } }
 function scheduleAutoNext() {
@@ -110,7 +117,7 @@ function nextChord() {
 
 function updateButtons() {
   const on = !!S.chord;
-  $('ec-replay').disabled = !on || S.answered;
+  $('ec-replay').disabled = !on;                 // always available, also after the answer
   $('ec-hint').disabled   = !on || S.answered || S.hinted;
   $('btn-ec-next').disabled = !on;
 }
@@ -217,7 +224,7 @@ $('ec-roots').querySelectorAll('.chip').forEach(chip => {
   });
 });
 
-$('ec-replay').addEventListener('click', hearQuestion);
+$('ec-replay').addEventListener('click', replayChord);
 
 // Phone turned upright: the quiz pauses (no sound). Turned sideways again: it carries on.
 onOrientationChange(landscape => {

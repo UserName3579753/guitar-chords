@@ -1,4 +1,4 @@
-// chordquiz.js v1.2 - Chord Quiz (landscape layout: settings fold down from the top menu) (horizontal diagram) (free choice: tap a position, then tap its note)
+// chordquiz.js v1.3 (Favorites on by default) - Chord Quiz (landscape layout: settings fold down from the top menu) (horizontal diagram) (free choice: tap a position, then tap its note)
 // ---------------------------------------------------------------------------
 // Uses the chords you have saved. A chord is shown as a diagram. Every string
 // that sounds (fretted notes, barres and open strings) is a "position".
@@ -28,7 +28,7 @@ const $ = id => document.getElementById(id);
 // State (resets when the app is closed)
 // =====================
 const S = {
-  showName: true, accidental: 'sharp', favsOnly: false,
+  showName: true, accidental: 'sharp', favsOnly: true,
   roots: new Set(ROOTS),
   chords: [],            // all chords, handed over by app.js
   chord: null,           // current chord

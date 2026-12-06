@@ -1,4 +1,4 @@
-// earnote.js v1.1 - Ear Quiz: Find the note (landscape layout: settings fold down, repeat + microphone in the bottom bar)
+// earnote.js v1.2 (Help off by default, "Again" always works) - Ear Quiz: Find the note (landscape layout: settings fold down, repeat + microphone in the bottom bar)
 // ---------------------------------------------------------------------------
 // The app plays a tone. You find it on your guitar and tap string + fret on the
 // fretboard (frets 0-12). The same tone (same octave) can often be played in
@@ -25,7 +25,7 @@ const AUTO_NEXT_MS = 1500;
 const S = {
   mode: 'one', noteType: 'natural', accidental: 'sharp',
   strings: [0, 1, 2, 3, 4, 5], fretFrom: 0, fretTo: MAX_FRET,
-  autoNext: true, help: true, hearTaps: true, reveal: true, strHint: false, smart: true,
+  autoNext: true, help: false, hearTaps: true, reveal: true, strHint: false, smart: true,
   mic: false, micAuto: false,
   question: null, playPos: null, answered: false, wrong: 0, scored: false,
   dots: [], hints: [], helpPos: null, qid: 0, timer: null,
@@ -46,6 +46,12 @@ function playTone() {
   if (!p) return;
   pauseMic(2800);                       // do not "hear" ourselves
   playNote(5 - p.string, p.fret);       // sound.js wants 0 = low E
+}
+// "Again" button: works at any time, also after the answer (then it only plays - and holds back Auto-next so you can listen)
+function replayQuestion() {
+  if (!S.question || !isLandscape()) return;
+  if (S.answered) { clearAutoNext(); playTone(); return; }
+  hearQuestion();
 }
 function hearQuestion() {               // play now and (re)start the repeat countdown
   if (!S.question || S.answered || !isLandscape()) return;     // the quiz only runs with the phone sideways
@@ -159,7 +165,7 @@ function updateButtons() {
   const nextOff = isAll ? found < total : !q;
   $('en-next').disabled = nextOff;
   $('en-hint').disabled = !q || S.answered;
-  $('en-replay').disabled = !q || S.answered;
+  $('en-replay').disabled = !q;                 // always available, also after the answer
 }
 
 // ---------- answering ----------
@@ -382,7 +388,7 @@ $('en-fret-from').addEventListener('change', () => onFretChange('from'));
 $('en-fret-to').addEventListener('change', () => onFretChange('to'));
 
 // ---------- buttons ----------
-$('en-replay').addEventListener('click', hearQuestion);
+$('en-replay').addEventListener('click', replayQuestion);
 $('en-next').addEventListener('click', nextQuestion);
 $('en-hint').addEventListener('click', onHint);
 

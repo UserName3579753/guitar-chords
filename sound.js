@@ -1,4 +1,4 @@
-// sound.js v2.1 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
+// sound.js v2.2 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
 // ---------------------------------------------------------------------------
 // - Every note on every string (frets 0-12) plays the matching recording from  sounds/steel/
 //   (medium velocity "Vel02"; the file name contains the string, so the tone matches the string).
@@ -8,6 +8,9 @@
 //   so the app is never silent.
 // - Files that fail to download are retried automatically (a few seconds later, and when the phone gets net
 //   again), and a missing file is fetched the moment a note needs it.
+// - v2.2: the sound keeps working after the app has been in the background / unused for a long time.
+//   iOS can suspend or "interrupt" the audio engine. Now every tap wakes it up, a note waits until the engine
+//   runs, and if the engine is dead it is rebuilt automatically (no need to restart the app).
 // - Keep the exports below unchanged, then the rest of the app keeps working.
 //
 // Conventions:
@@ -175,7 +178,8 @@ function decodeFile(file) {
       s.gain = Math.min(4, SAMPLE_LEVEL / peak);
       s.buf = buf;
     } catch (e) {
-      s.failed = true;
+      if (c === ctx) s.failed = true;              // a real decoding error
+      else { s.decoding = null; return null; }     // the engine was rebuilt meanwhile: keep the raw data, try again later
     }
     s.raw = null;
     s.decoding = null;
@@ -297,6 +301,7 @@ export function sampleStatus() {
 // Audio engine (browser)
 // ---------------------------------------------------------------------------
 function ensureCtx() {
+  if (ctx && ctx.state === 'closed') ctx = null;   // a closed engine can never be used again
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
@@ -328,6 +333,56 @@ function ensureCtx() {
   sampleBus.connect(comp);
   return ctx;
 }
+
+// ---------------------------------------------------------------------------
+// Keeping the engine alive (iOS suspends / interrupts it after a long time in the background)
+// ---------------------------------------------------------------------------
+let runPromise = null, lastRebuild = 0;
+const withTimeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(res, ms))]);
+
+// Throw the old engine away and build a new one (decoded samples are kept: they work in any engine)
+function rebuildCtx() {
+  const old = ctx;
+  ctx = null; master = null; sampleBus = null;
+  active.fill(null);
+  try { if (old) old.close().catch(() => {}); } catch (e) {}
+  return ensureCtx();
+}
+
+// Resolves with an engine that is running (or the best we have if the phone will not let us start it yet)
+function ensureRunning() {
+  const c0 = ensureCtx();
+  if (!c0) return Promise.resolve(null);
+  if (c0.state === 'running') return Promise.resolve(c0);
+  if (runPromise) return runPromise;
+  runPromise = (async () => {
+    let c = ctx;
+    try { await withTimeout(c.resume(), 700); } catch (e) {}
+    if (c.state !== 'running' && Date.now() - lastRebuild > 3000) {   // still dead (e.g. "interrupted"): build a fresh engine
+      lastRebuild = Date.now();
+      c = rebuildCtx();
+      if (c) { try { await withTimeout(c.resume(), 700); } catch (e) {} }
+    }
+    return c;
+  })();
+  runPromise.then(() => { runPromise = null; }, () => { runPromise = null; });
+  return runPromise;
+}
+
+// Every tap anywhere wakes the engine if it is asleep (a tap is the only moment iOS allows it)
+function wake() {
+  if (!ctx || ctx.state === 'running') return;
+  ensureRunning();
+}
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, wake, { capture: true, passive: true }));
+// Coming back to the app: try a gentle resume (works if iOS allows it; otherwise the next tap does it)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !ctx) return;
+  if (ctx.state !== 'running') { try { ctx.resume().catch(() => {}); } catch (e) {} }
+});
+window.addEventListener('pageshow', () => {
+  if (ctx && ctx.state !== 'running') { try { ctx.resume().catch(() => {}); } catch (e) {} }
+});
 
 function getBuffer(c, stringLow, fret) {
   const key = stringLow + ':' + fret;
@@ -388,10 +443,19 @@ function playSample(c, stringLow, s, rate, t, velocity) {
 }
 
 function pluck(stringLow, fret, delaySec, velocity) {
+  if (!(stringLow >= 0 && stringLow <= 5)) return;
   const c = ensureCtx();
-  if (!c || stringLow < 0 || stringLow > 5) return;
-  if (c.state !== 'running') c.resume().catch(() => {});
+  if (!c) return;
+  if (c.state === 'running') { pluckNow(c, stringLow, fret, delaySec, velocity); return; }
+  // The engine is asleep (iOS suspended it): wake it up first, then play. A stopAll() meanwhile cancels the note.
+  const gen = generation;
+  ensureRunning().then(c2 => {
+    if (gen !== generation || !c2 || c2.state !== 'running') return;   // never play "old" notes in a burst later
+    pluckNow(c2, stringLow, fret, delaySec, velocity);
+  });
+}
 
+function pluckNow(c, stringLow, fret, delaySec, velocity) {
   const t    = c.currentTime + delaySec + 0.005;
   const spec = sampleSpec(stringLow, fret);
   const s    = spec && samples.get(spec.file);
@@ -404,9 +468,11 @@ function pluck(stringLow, fret, delaySec, velocity) {
     const gen = generation;
     decodeFile(spec.file).then(buf => {
       if (gen !== generation) return;                        // stopAll() was called meanwhile
-      const t2 = Math.max(t, c.currentTime + 0.005);
-      if (buf) playSample(c, stringLow, s, spec.rate, t2, velocity);
-      else playSynth(c, stringLow, fret, t2, velocity);
+      const cc = ensureCtx();
+      if (!cc || cc.state !== 'running') return;
+      const t2 = Math.max(t, cc.currentTime + 0.005);
+      if (buf) playSample(cc, stringLow, s, spec.rate, t2, velocity);
+      else playSynth(cc, stringLow, fret, t2, velocity);
     });
     return;
   }
@@ -422,7 +488,7 @@ function pluck(stringLow, fret, delaySec, velocity) {
 export function unlockAudio() {
   const c = ensureCtx();
   if (!c) return false;
-  if (c.state !== 'running') c.resume().catch(() => {});
+  if (c.state !== 'running') { c.resume().catch(() => {}); ensureRunning(); }
   try {
     const b = c.createBuffer(1, 1, c.sampleRate);
     const s = c.createBufferSource();

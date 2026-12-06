@@ -1,4 +1,4 @@
-/* landscape.css v1.1 - all four quizzes in landscape (v1.1: ear quizzes added)
+/* landscape.css v1.2 - all four quizzes in landscape (v1.1: ear quizzes added; v1.2: chord names wrap over several rows)
    Layout, top to bottom:  menu (score, Settings, sound)  ->  question line  ->  fretboard / diagram  ->  game buttons
    Layers (so nothing is in the way of a tap):
      fretboard / diagram = bottom layer
@@ -186,7 +186,7 @@
   .ls-settings .string-dropdown.open { display: grid; }
   .ls-settings .quiz-toggle-row.stack { flex-direction: column; align-items: stretch; }
   .ls-done, .ls-backdrop, .ls-backdrop.open { display: none; }
-  .ls-question, .ls-stage, .ls-bottom { display: none; }
+  .ls-question, .ls-stage, .ls-bottom, #ec-answer-panel { display: none; }
 }
 
 /* =========================================================
@@ -215,9 +215,23 @@
 .ls-bottom .step-btn { width: 38px; height: 38px; }
 .ls-bottom .step-val { min-width: 50px; font-size: 15px; }
 
-/* Ear chord: the answer names (swipe sideways) */
-#ec-answer-panel .quiz-answer-btn { flex: 0 0 auto; min-width: 54px; padding: 0 14px; white-space: nowrap; }
-#ec-answer-panel { align-items: stretch; }
+/* Ear chord: the chord names sit in their own area above the bottom bar and wrap over as many rows as needed
+   (no sideways swiping - a swipe on the fixed design could switch to another app) */
+#ec-answer-panel {
+  position: relative; z-index: 2;
+  flex: 0 0 auto; min-width: 0;
+  flex-wrap: wrap; justify-content: center; align-content: flex-start;
+  gap: 4px; padding: 5px 8px 4px;
+  overflow: visible;
+  background: var(--bg2); border-top: 1px solid var(--border);
+  max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain;   /* safety only: normally everything fits */
+}
+#ec-answer-panel .quiz-answer-btn {
+  flex: 0 0 auto; min-width: 46px; height: 34px; padding: 0 9px;
+  font-size: 14px; border-radius: 8px; white-space: nowrap;
+}
+/* the bar below it no longer needs its own top line */
+#screen-earchord .ls-bottom { border-top: none; padding-top: 2px; }
 
 /* Ear note: microphone result = a thin label on top of the fretboard. It never catches a tap (pointer-events: none) */
 .ls-stage .en-mic-panel {
