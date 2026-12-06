@@ -1,7 +1,7 @@
-// metronome.js v1.0 - Metronome
+// metronome.js v1.1 - Metronome
 // ---------------------------------------------------------------------------
 // Big BPM number, typed BPM, +/-1 and +/-10 buttons (hold to repeat), Start/Stop.
-// Optional (toggle): accent on beat 1 with beats per bar, tap tempo.
+// Beat dots (beats per bar) are always shown. Optional (toggle): accent on beat 1 (first click higher + red dot), tap tempo.
 // Clicks are scheduled on the audio clock, so the tempo stays steady.
 // BPM and settings are remembered on this device.
 // ---------------------------------------------------------------------------
@@ -56,7 +56,7 @@ function setBpm(v) {
 function buildDots() {
   const box = $('met-beats');
   box.innerHTML = '';
-  const n = S.accent ? S.beats : 1;
+  const n = S.beats;                       // the dots are always shown; accent only changes colour + click
   for (let i = 0; i < n; i++) {
     const d = document.createElement('div');
     d.className = 'met-dot' + (S.accent && i === 0 ? ' first' : '');
@@ -66,7 +66,7 @@ function buildDots() {
 function flash(idx) {
   if (!S.running) return;
   const dots = $('met-beats').children;
-  const i = S.accent ? idx : 0;
+  const i = idx;
   for (let k = 0; k < dots.length; k++) dots[k].classList.toggle('on', k === i);
 }
 function clearDots() {
@@ -78,7 +78,7 @@ function schedule() {
   const c = getAudioContext();
   if (!c) return;
   while (S.nextTime < c.currentTime + LOOKAHEAD) {
-    const idx = S.accent ? S.beat % S.beats : 0;
+    const idx = S.beat % S.beats;
     playClick(S.nextTime, S.accent && idx === 0);
     const delay = Math.max(0, (S.nextTime - c.currentTime) * 1000);
     setTimeout(() => flash(idx), delay);
@@ -165,7 +165,6 @@ $('met-tap').addEventListener('click', () => {
 
 // ---------- settings ----------
 function applySettingsUi() {
-  $('met-beats-row').style.display = S.accent ? 'flex' : 'none';
   $('met-tap').style.display       = S.tapOn ? 'block' : 'none';
   setToggleValue('met-t-accent', S.accent ? 'on' : 'off');
   setToggleValue('met-t-tap',    S.tapOn  ? 'on' : 'off');

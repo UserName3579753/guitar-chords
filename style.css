@@ -1,4 +1,4 @@
-/* v5.2 - + home footer (sound loading status + credit note) */
+/* v5.3 - + home footer (sound loading status + credit note), metronome BPM width */
 :root {
   --bg: #f4f6fa;
   --bg2: #ffffff;
@@ -830,14 +830,14 @@ html, body {
   padding: 14px 20px max(24px, calc(env(safe-area-inset-bottom) + 12px));
   display: flex; flex-direction: column; align-items: center; gap: 14px;
 }
-.met-display { text-align: center; padding-top: 4px; }
+.met-display { width: 100%; max-width: 380px; text-align: center; padding-top: 4px; }
 .met-bpm {
-  width: 100%; max-width: 280px;
-  font-family: 'Oswald', sans-serif; font-size: 120px; font-weight: 700; line-height: 1;
+  display: block; width: 100%; max-width: 340px; margin: 0 auto;
+  font-family: 'Oswald', sans-serif; font-size: min(120px, 30vw); font-weight: 700; line-height: 1.1;
   text-align: center; color: var(--text);
   background: transparent; border: none; border-bottom: 3px solid var(--border);
   outline: none; -webkit-appearance: none; appearance: none; -moz-appearance: textfield;
-  padding: 0 0 4px; border-radius: 0;
+  padding: 0 0 4px; border-radius: 0; min-width: 0;
 }
 .met-bpm::-webkit-outer-spin-button, .met-bpm::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .met-bpm:focus { border-bottom-color: var(--accent); }
@@ -938,10 +938,11 @@ a.btn-link-out:active { background: var(--accent); color: white; }
 }
 .home-footer-row { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; }
 .sound-status {
-  font-size: 12px; color: var(--text-muted);
-  opacity: 0; transition: opacity 0.3s ease;
+  background: none; border: none; padding: 4px 0;
+  font-family: inherit; font-size: 12px; color: var(--text-muted);
+  opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
 }
-.sound-status.show { opacity: 1; }
+.sound-status.show { opacity: 1; pointer-events: auto; }
 .btn-credit {
   background: none; border: none;
   color: var(--text-muted); opacity: 0.7;

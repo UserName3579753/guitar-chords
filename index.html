@@ -1,4 +1,4 @@
-<!-- v5.2 - real guitar sounds (Meta Steel Guitar), sound loading status + credit note on the home screen -->
+<!-- v5.3 - real guitar sounds (Meta Steel Guitar), sound loading status + credit note, metronome beats always shown -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -49,7 +49,7 @@
       </div>
       <div class="home-footer">
         <div class="home-footer-row">
-          <span id="sound-status" class="sound-status"></span>
+          <button id="sound-status" class="sound-status" type="button"></button>
           <button id="btn-credit" class="btn-credit" aria-label="Sound credits" aria-expanded="false">ⓘ</button>
         </div>
         <p id="credit-text" class="credit-text">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.</p>
@@ -627,7 +627,7 @@
               <button class="mini-btn" data-val="on">On</button>
             </div>
           </div>
-          <div class="quiz-toggle-row" id="met-beats-row" style="display:none;">
+          <div class="quiz-toggle-row" id="met-beats-row">
             <span class="quiz-toggle-label">Beats per bar</span>
             <select id="met-sel-beats" class="mini-select"></select>
           </div>

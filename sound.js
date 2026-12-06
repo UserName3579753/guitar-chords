@@ -1,4 +1,4 @@
-// sound.js v2.0 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
+// sound.js v2.1 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
 // ---------------------------------------------------------------------------
 // - Every note on every string (frets 0-12) plays the matching recording from  sounds/steel/
 //   (medium velocity "Vel02"; the file name contains the string, so the tone matches the string).
@@ -6,6 +6,8 @@
 //   the phone (Cache API) and decoded one by one. After that the app also works offline.
 // - If a sound is not ready yet or is missing, the synthetic Karplus-Strong tone is played instead,
 //   so the app is never silent.
+// - Files that fail to download are retried automatically (a few seconds later, and when the phone gets net
+//   again), and a missing file is fetched the moment a note needs it.
 // - Keep the exports below unchanged, then the rest of the app keeps working.
 //
 // Conventions:
@@ -182,45 +184,109 @@ function decodeFile(file) {
   return s.decoding;
 }
 
-// ----- download (parallel, stored on the phone) -----
+// ----- download (parallel, stored on the phone, with automatic retry) -----
+const failedFiles = new Set();      // files that could not be downloaded (yet)
+const inflight    = new Map();      // file -> promise while it is being fetched
+const lastTry     = new Map();      // file -> time of the last on-demand attempt
+const RETRY_MS    = [4000, 12000, 30000];   // automatic retries after the first pass
+let progressCb = null, attempts = 0, initialDone = false, retryRound = 0, retryTimer = null, retrying = false;
+let cachePromise = null;
 let preloadPromise = null;
-// onProgress({ done, total, failed, finished }) is called while the files are fetched.
-export function startSamplePreload(onProgress) {
-  if (preloadPromise) return preloadPromise;
-  const files = allSampleFiles();
-  const total = files.length;
-  let done = 0, failed = 0;
-  const report = finished => { if (onProgress) { try { onProgress({ done, total, failed, finished }); } catch (e) {} } };
-  report(false);
 
-  const cachePromise = ('caches' in window) ? caches.open(SAMPLE_CACHE).catch(() => null) : Promise.resolve(null);
-  const queue = files.slice();
-  const worker = async () => {
-    const cache = await cachePromise;
-    while (queue.length) {
-      const file = queue.shift();
+function getCache() {
+  if (!cachePromise) cachePromise = ('caches' in window) ? caches.open(SAMPLE_CACHE).catch(() => null) : Promise.resolve(null);
+  return cachePromise;
+}
+function report() {
+  if (!progressCb) return;
+  const total = allSampleFiles().length;
+  try {
+    progressCb({
+      total, loaded: samples.size, done: attempts, failed: failedFiles.size, missing: [...failedFiles],
+      finished: initialDone, retrying: retrying || retryTimer !== null
+    });
+  } catch (e) {}
+}
+
+// Fetch one file (from the phone's storage if it is there, otherwise from the net) and queue it for decoding.
+function loadFile(file) {
+  if (samples.has(file)) return Promise.resolve(true);
+  if (inflight.has(file)) return inflight.get(file);
+  const p = (async () => {
+    try {
+      const cache = await getCache();
       const url = SAMPLE_BASE + file;
-      try {
-        let resp = cache ? await cache.match(url) : undefined;
-        if (!resp) {
-          resp = await fetch(url);
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          if (cache) { try { await cache.put(url, resp.clone()); } catch (e) {} }
-        }
-        const raw = await resp.arrayBuffer();
-        samples.set(file, { raw, buf: null, gain: 1, failed: false, decoding: null });
-        decodeQueue.push(file);
-        pumpDecode();
-      } catch (e) {
-        failed++;
+      let resp = cache ? await cache.match(url) : undefined;
+      if (!resp) {
+        resp = await fetch(url);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        if (cache) { try { await cache.put(url, resp.clone()); } catch (e) {} }
       }
-      done++;
-      report(false);
+      const raw = await resp.arrayBuffer();
+      samples.set(file, { raw, buf: null, gain: 1, failed: false, decoding: null });
+      failedFiles.delete(file);
+      decodeQueue.push(file);
+      pumpDecode();
+      return true;
+    } catch (e) {
+      failedFiles.add(file);
+      return false;
+    } finally {
+      inflight.delete(file);
+    }
+  })();
+  inflight.set(file, p);
+  return p;
+}
+
+// A note needs a file that is not downloaded: fetch it now (it plays as the real guitar from the next time)
+function requestSample(file) {
+  if (samples.has(file) || inflight.has(file)) return;
+  const now = Date.now();
+  if (now - (lastTry.get(file) || 0) < 8000) return;
+  lastTry.set(file, now);
+  loadFile(file).then(() => report());
+}
+
+function scheduleRetry() {
+  if (retryTimer || retrying || !failedFiles.size) return;
+  if (retryRound >= RETRY_MS.length) { report(); return; }
+  retryTimer = setTimeout(async () => {
+    retryTimer = null; retryRound++; retrying = true; report();
+    await Promise.all([...failedFiles].map(loadFile));
+    retrying = false; report();
+    if (failedFiles.size) scheduleRetry();
+  }, RETRY_MS[retryRound]);
+  report();
+}
+
+// onProgress({ total, loaded, done, failed, missing, finished, retrying }) is called while the files are fetched.
+export function startSamplePreload(onProgress) {
+  if (onProgress) progressCb = onProgress;
+  if (preloadPromise) { report(); return preloadPromise; }
+  const queue = allSampleFiles();
+  report();
+  const worker = async () => {
+    while (queue.length) {
+      await loadFile(queue.shift());
+      attempts++;
+      report();
     }
   };
-  preloadPromise = Promise.all([worker(), worker(), worker(), worker()]).then(() => report(true));
+  preloadPromise = Promise.all([worker(), worker(), worker(), worker()]).then(() => {
+    initialDone = true;
+    report();
+    scheduleRetry();
+  });
+  // when the phone gets net again: try the missing files once more
+  window.addEventListener('online', () => {
+    if (!failedFiles.size) return;
+    clearTimeout(retryTimer); retryTimer = null; retryRound = 0;
+    scheduleRetry();
+  });
   return preloadPromise;
 }
+export function missingSampleFiles() { return [...failedFiles]; }
 export function sampleStatus() {
   let decoded = 0;
   samples.forEach(s => { if (s.buf) decoded++; });
@@ -344,7 +410,8 @@ function pluck(stringLow, fret, delaySec, velocity) {
     });
     return;
   }
-  playSynth(c, stringLow, fret, t, velocity);                // not downloaded (yet): synthetic safety net
+  if (spec) requestSample(spec.file);                        // not downloaded: fetch it now, for the next time
+  playSynth(c, stringLow, fret, t, velocity);                // ...and play the synthetic safety net this time
 }
 
 // ---------------------------------------------------------------------------

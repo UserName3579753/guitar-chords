@@ -1,4 +1,4 @@
-// v5.2 - + real guitar sounds (background loading + status), credit note on the home screen
+// v5.3 - real guitar sounds: automatic retry, tap the status line to see missing files; credit note on the home screen
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -6,7 +6,7 @@ import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, q
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { enterQuiz } from './quiz.js';
 import { enterChordQuiz, computePositions } from './chordquiz.js';
-import { playChord, stopAll, startSamplePreload } from './sound.js';
+import { playChord, stopAll, startSamplePreload, missingSampleFiles } from './sound.js';
 import { enterEarNote } from './earnote.js';
 import { enterEarChord } from './earchord.js';
 import { enterMetronome } from './metronome.js';
@@ -106,21 +106,31 @@ function loadGuitarSounds() {
   startSamplePreload(p => {
     if (!el) return;
     if (!p.finished) {
-      el.textContent = 'Loading guitar sounds ' + p.done + '/' + p.total;
+      el.textContent = 'Loading guitar sounds ' + Math.min(p.done, p.total) + '/' + p.total;
       // only show the line if loading takes a moment (no flicker when the sounds are already stored on the phone)
       if (!showTimer) showTimer = setTimeout(() => el.classList.add('show'), 500);
+      return;
+    }
+    clearTimeout(showTimer);
+    if (p.failed === 0) {
+      el.classList.remove('show');
+    } else if (p.retrying) {
+      el.textContent = 'Guitar sounds: ' + p.loaded + '/' + p.total + ' loaded, retrying…';
+      el.classList.add('show');
     } else {
-      clearTimeout(showTimer);
-      if (p.failed > 0) {
-        el.textContent = 'Guitar sounds: ' + (p.total - p.failed) + '/' + p.total + ' loaded (rest is synthetic)';
-        el.classList.add('show');
-        soundsStarted = false;          // try again the next time the app opens or the user logs in again
-      } else {
-        el.classList.remove('show');
-      }
+      el.textContent = 'Guitar sounds: ' + p.loaded + '/' + p.total + ' loaded (rest is synthetic) – tap for details';
+      el.classList.add('show');
     }
   });
 }
+
+// Tap the status line to see which sound files could not be loaded
+document.getElementById('sound-status').addEventListener('click', () => {
+  const m = missingSampleFiles();
+  if (!m.length) return;
+  alert('These guitar sound files could not be loaded (' + m.length + '):\n\n' + m.join('\n') +
+        '\n\nCheck that they are in the folder sounds/steel/ on GitHub, with exactly these names.');
+});
 
 // Credit note: the small (i) on the home screen folds the text in and out
 document.getElementById('btn-credit').addEventListener('click', () => {

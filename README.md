@@ -34,7 +34,8 @@ Chords · Fretboard Quiz · Chord Quiz · Ear Quiz: Find the note · Ear Quiz: F
 
 ### Metronome
 - Big BPM number. Type the BPM, or use -10 / -1 / +1 / +10 (hold to repeat). Start/Stop
-- Toggle: **Accent on beat 1** (with beats per bar) and **Tap tempo**
+- The beats of the bar are always shown as dots (**Beats per bar**, default 4), lighting up one by one
+- Toggle: **Accent on beat 1** (higher click + red first dot; without it all dots look the same) and **Tap tempo**
 - BPM and settings are remembered. The screen stays awake while it runs (iOS 16.4+)
 
 ### Tuner (own pill)
@@ -79,6 +80,7 @@ All files must be uploaded together.
 - Every note (each string, frets 0-12) plays a real recording of a steel-string guitar, from the folder `sounds/steel/` (medium velocity, files named `INSGuitarSteel_String<String>_Vel02_<Note>_01.ogg`)
 - The files (about 6 MB) are downloaded in the background the first time the app opens (a small "Loading guitar sounds" line shows on the home screen) and are stored on the phone, so later the app works offline
 - If a sound is not ready yet or a file is missing, the app plays the old synthetic guitar tone instead. The app is never silent
+- Files that fail to download are retried automatically (after a few seconds, again later, and when the phone gets net again). A file that a note needs is fetched right away. If some are still missing, the home screen says e.g. "62/77 loaded (rest is synthetic)". Tap that line to see the file names
 - B2 on the low E string was not recorded: the A#2 recording is played one semitone higher (same as Meta's own sample map)
 - OGG needs iOS 18.4 or newer. On older iOS the synthetic guitar is used
 - To force a fresh download of the sounds, change `SAMPLE_CACHE` (e.g. `guitar-steel-v2`) at the top of the sample section in `sound.js`
