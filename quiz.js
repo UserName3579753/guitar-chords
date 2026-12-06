@@ -1,4 +1,4 @@
-// quiz.js v1.1 - Fretboard Quiz (auto-next on by default)
+// quiz.js v1.2 - Fretboard Quiz (landscape layout: settings fold down from the top menu)
 // ---------------------------------------------------------------------------
 // New in this version: score + streak, collapsible settings, fret range,
 // help after 2 wrong answers, Hint in "Find all", Auto-next, Smart questions
@@ -7,6 +7,7 @@
 // app.js only needs:   import { enterQuiz } from './quiz.js';
 //                      button "btn-quiz" click  ->  enterQuiz();
 // ---------------------------------------------------------------------------
+import { setupSettingsPanel } from './shared.js';
 import { playFret, unlockAudio, toggleSound, isSoundOn, isSoundSupported, stopAll } from './sound.js';
 
 // =====================
@@ -156,7 +157,7 @@ function nextQuestion() {
 
   if (!pool.length) {
     S.question = null;
-    $('quiz-question').textContent = 'No notes match these settings. Open Settings and change them.';
+    $('quiz-question').textContent = 'No notes match these settings. Open ⚙ Settings and change them.';
     updateButtons(); renderFretboard();
     return;
   }
@@ -430,11 +431,8 @@ setupToggle('toggle-string-names', v => { S.showNames = v === 'show'; renderFret
 setupToggle('toggle-autonext',     v => { S.autoNext = v === 'on'; if (!S.autoNext) clearAutoNext(); else if (S.answered) scheduleAutoNext(); });
 setupToggle('toggle-smart',        v => { S.smart = v === 'on'; });
 
-// Open / close the settings block
-$('btn-quiz-settings').addEventListener('click', () => {
-  $('btn-quiz-settings').classList.toggle('open');
-  $('quiz-settings').classList.toggle('open');
-});
+// Settings panel: folds down from the top menu (closed to start with)
+setupSettingsPanel({ button: 'btn-quiz-settings', panel: 'quiz-settings', backdrop: 'quiz-backdrop', done: 'quiz-settings-done' });
 
 // Strings dropdown (at least one string must stay selected)
 const stringBtn = $('btn-string-select');

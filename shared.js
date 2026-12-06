@@ -1,4 +1,4 @@
-// shared.js v1.0 - small helpers used by the metronome, tuner and ear quizzes
+// shared.js v1.1 - small helpers used by the metronome, tuner, ear quizzes (and the landscape settings panel of all quizzes)
 export const $ = id => document.getElementById(id);
 
 export const NOTES_SHARP   = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -116,4 +116,32 @@ export function fillNumberSelect(sel, from, to, selected) {
     if (i === selected) o.selected = true;
     sel.appendChild(o);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Landscape quizzes: orientation + the settings panel that folds down from the top menu
+// ---------------------------------------------------------------------------
+const orientationMQ = window.matchMedia('(orientation: landscape)');
+export const isLandscape = () => orientationMQ.matches;
+// fn(true) when the phone is turned to landscape, fn(false) when turned to portrait
+export function onOrientationChange(fn) {
+  const handler = e => fn(e.matches);
+  if (orientationMQ.addEventListener) orientationMQ.addEventListener('change', handler);
+  else if (orientationMQ.addListener) orientationMQ.addListener(handler);
+}
+
+// ids: { button, panel, backdrop, done }. The panel is CLOSED to start with. It closes again when you tap
+// "Done", tap outside the panel (the backdrop) or turn the phone. Closed = display:none, so it can never block a tap.
+export function setupSettingsPanel(ids) {
+  const btn = $(ids.button), panel = $(ids.panel), back = $(ids.backdrop), done = ids.done ? $(ids.done) : null;
+  const set = on => {
+    btn.classList.toggle('open', on);
+    panel.classList.toggle('open', on);
+    back.classList.toggle('open', on);
+  };
+  btn.addEventListener('click', () => set(!panel.classList.contains('open')));
+  back.addEventListener('click', () => set(false));
+  if (done) done.addEventListener('click', () => set(false));
+  onOrientationChange(() => set(false));
+  return { open: () => set(true), close: () => set(false), isOpen: () => panel.classList.contains('open') };
 }

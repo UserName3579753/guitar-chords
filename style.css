@@ -1,4 +1,4 @@
-/* v5.5 - home: credit pop-over in the top bar, floating sound status; metronome BPM width */
+/* v5.7 - cleaned up: the old left-panel quiz rules are gone (the quizzes are styled in landscape.css) */
 :root {
   --bg: #f4f6fa;
   --bg2: #ffffff;
@@ -17,9 +17,7 @@
   --radius: 14px;
   --shadow: 0 6px 24px rgba(31,41,55,0.12);
 }
-
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-
 html, body {
   width: 100%; height: 100%;
   background: var(--bg);
@@ -28,9 +26,7 @@ html, body {
   overflow: hidden;
   overscroll-behavior: none;
 }
-
 #app { width: 100%; height: 100%; position: relative; }
-
 /* =====================
    Screens
    ===================== */
@@ -42,7 +38,6 @@ html, body {
   background: var(--bg);
 }
 .screen.active { opacity: 1; pointer-events: all; }
-
 /* =====================
    Login
    ===================== */
@@ -72,7 +67,6 @@ html, body {
   cursor: pointer; box-shadow: var(--shadow);
 }
 .btn-login:active { transform: scale(0.97); }
-
 /* =====================
    Top Bar
    ===================== */
@@ -108,7 +102,6 @@ html, body {
   cursor: pointer;
 }
 .btn-save:active { background: var(--accent-dark); }
-
 /* =====================
    Home
    ===================== */
@@ -117,28 +110,6 @@ html, body {
   padding: 24px 20px;
   display: flex; flex-direction: column; align-items: center; gap: 20px;
 }
-.mode-toggle-wrapper {
-  width: 100%;
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-}
-.mode-toggle {
-  display: flex;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 50px;
-  padding: 4px; gap: 4px;
-}
-.mode-btn {
-  background: none; border: none;
-  color: var(--text-muted);
-  font-family: 'Source Sans 3', sans-serif;
-  font-size: 15px; font-weight: 600;
-  padding: 10px 24px; border-radius: 50px;
-  cursor: pointer; transition: all 0.2s;
-}
-.mode-btn.active { background: var(--accent); color: white; }
-.mode-hint { font-size: 13px; color: var(--text-muted); text-align: center; }
-
 .note-grid {
   display: grid; grid-template-columns: repeat(2, 1fr);
   gap: 14px; width: 100%;
@@ -154,7 +125,6 @@ html, body {
   box-shadow: 0 2px 8px rgba(31,41,55,0.08);
 }
 .note-btn:active { transform: scale(0.97); background: var(--bg3); }
-
 .btn-quiz-home {
   width: 100%;
   background: var(--bg3);
@@ -168,7 +138,6 @@ html, body {
   box-shadow: 0 2px 8px rgba(31,41,55,0.08);
 }
 .btn-quiz-home:active { background: var(--accent); color: white; }
-
 /* =====================
    Chord View Carousel
    ===================== */
@@ -196,12 +165,6 @@ html, body {
   gap: 12px; color: var(--text-muted); padding: 40px;
 }
 .empty-state p { font-size: 16px; text-align: center; }
-.btn-add-first {
-  background: var(--accent); color: white;
-  border: none; border-radius: 10px;
-  padding: 12px 24px; font-size: 15px; font-weight: 600;
-  cursor: pointer; margin-top: 8px;
-}
 .scroll-dots {
   display: flex; justify-content: center; gap: 6px;
   padding: 5px 0; flex-shrink: 0; min-height: 18px;
@@ -211,7 +174,6 @@ html, body {
   background: var(--border); transition: background 0.2s; flex-shrink: 0;
 }
 .scroll-dot.active { background: var(--accent); }
-
 /* =====================
    Hand
    ===================== */
@@ -228,19 +190,6 @@ html, body {
 .dot.blue   { background: var(--blue); }
 .dot.yellow { background: var(--yellow); }
 .dot.gray   { background: var(--gray); }
-
-/* =====================
-   Manage Screen
-   ===================== */
-.manage-list { flex: 1; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
-.manage-item {
-  display: flex; align-items: center; justify-content: space-between;
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 14px 16px;
-}
-.manage-item-name { font-family: 'Oswald', sans-serif; font-size: 20px; color: var(--text); }
-.manage-item-note { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
-.manage-item-actions { display: flex; gap: 8px; }
 .btn-edit-chord {
   background: var(--bg3); color: var(--text);
   border: 1px solid var(--border); border-radius: 8px;
@@ -251,18 +200,10 @@ html, body {
   border: 1px solid var(--red); border-radius: 8px;
   padding: 7px 14px; font-size: 13px; cursor: pointer;
 }
-.manage-empty {
-  flex: 1; display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  gap: 12px; color: var(--text-muted); padding: 40px;
-  font-size: 16px; text-align: center;
-}
-
 /* =====================
    Diagram SVG
    ===================== */
 .diagram-svg { display: block; margin: 0 auto; }
-
 /* =====================
    Edit Screen
    ===================== */
@@ -311,48 +252,6 @@ html, body {
 .string-label-btn.muted { color: var(--red); }
 .editor-diagram { position: relative; user-select: none; touch-action: none; }
 .editor-diagram svg { display: block; }
-
-/* =====================
-   Quiz Screen
-   ===================== */
-#screen-quiz {
-  flex-direction: row;
-}
-.quiz-layout {
-  display: flex; flex-direction: row;
-  width: 100%; height: 100%;
-  padding-left: env(safe-area-inset-left);
-  padding-right: env(safe-area-inset-right);
-}
-
-/* Left panel */
-.quiz-left {
-  width: 42%;
-  min-width: 220px;
-  display: flex; flex-direction: column;
-  background: var(--bg2);
-  border-right: 1px solid var(--border);
-  padding: 0;
-  overflow-y: auto;
-}
-.quiz-topbar {
-  display: flex; align-items: center; gap: 8px;
-  padding: calc(env(safe-area-inset-top) + 10px) 12px 10px;
-  background: var(--bg2);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-.quiz-title {
-  font-family: 'Oswald', sans-serif;
-  font-size: 18px; color: var(--accent); font-weight: 700;
-}
-
-/* Toggles */
-.quiz-toggles {
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 12px;
-  flex-shrink: 0;
-}
 .quiz-toggle-row {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
 }
@@ -374,30 +273,6 @@ html, body {
   cursor: pointer; transition: all 0.2s; white-space: nowrap;
 }
 .mini-btn.active { background: var(--accent); color: white; }
-
-/* Question */
-.quiz-question-box {
-  padding: 12px;
-  flex-shrink: 0;
-}
-.quiz-question {
-  font-family: 'Oswald', sans-serif;
-  font-size: 22px; font-weight: 700;
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px 12px;
-  text-align: center;
-  line-height: 1.3;
-}
-
-/* Answer panel (mode 1) */
-.quiz-answer-panel {
-  display: flex; flex-wrap: wrap; gap: 6px;
-  padding: 0 12px 12px;
-  flex-shrink: 0;
-}
 .quiz-answer-btn {
   flex: 1 1 calc(33% - 6px);
   background: var(--card);
@@ -413,48 +288,11 @@ html, body {
 .quiz-answer-btn:active { transform: scale(0.96); }
 .quiz-answer-btn.correct { background: var(--green); border-color: var(--green); color: white; }
 .quiz-answer-btn.wrong   { background: var(--red);   border-color: var(--red);   color: white; }
-
-/* Next button */
-.btn-next {
-  margin: auto 12px 16px;
-  background: var(--accent); color: white;
-  border: none; border-radius: 10px;
-  padding: 12px; font-size: 15px; font-weight: 600;
-  cursor: pointer; width: calc(100% - 24px);
-  font-family: 'Source Sans 3', sans-serif;
-}
-.btn-next:active { background: var(--accent-dark); }
-.btn-next:disabled {
-  background: var(--border);
-  color: var(--text-muted);
-  cursor: not-allowed;
-}
-
-.quiz-counter {
-  margin: 0 12px 8px;
-  text-align: center;
-  font-family: 'Oswald', sans-serif;
-  font-size: 20px; font-weight: 700;
-  color: var(--text);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 8px;
-  flex-shrink: 0;
-}
-
-/* Right panel: fretboard */
-.quiz-right {
-  flex: 1; display: flex; align-items: center; justify-content: center;
-  overflow: hidden; padding: 8px;
-}
 .quiz-fretboard-container {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center;
 }
 .quiz-fretboard-container svg { max-width: 100%; max-height: 100%; }
-
-
 /* =====================
    Quiz: string selector (dropdown)
    ===================== */
@@ -496,12 +334,6 @@ html, body {
   accent-color: var(--accent);
   flex-shrink: 0;
 }
-
-
-/* =========================================================
-   v3.0 additions
-   ========================================================= */
-
 /* ---------- Toast (small message at the bottom) ---------- */
 .toast {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px);
@@ -515,7 +347,6 @@ html, body {
   z-index: 100;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
 /* ---------- Top bar: right-hand group (Undo + Save) ---------- */
 .top-bar-right { display: flex; align-items: center; gap: 8px; }
 .btn-undo {
@@ -529,7 +360,6 @@ html, body {
   color: var(--text-muted); border-color: var(--border);
   background: var(--bg); cursor: not-allowed; opacity: 0.7;
 }
-
 /* ---------- Favorites star ---------- */
 .btn-star {
   background: none; border: none; cursor: pointer;
@@ -539,7 +369,6 @@ html, body {
 }
 .btn-star.on { color: var(--yellow); }
 .btn-star:active { transform: scale(1.25); }
-
 /* ---------- Chord card header (name + star + Play) ---------- */
 .chord-card-head {
   display: flex; align-items: center; justify-content: center;
@@ -555,65 +384,15 @@ html, body {
 }
 .btn-play:active { background: var(--accent-dark); transform: scale(0.96); }
 .btn-play.playing { background: var(--green); }
-
-/* ---------- Manage list: star + Edit / Copy / Delete ---------- */
-.manage-item { flex-wrap: wrap; gap: 8px 10px; }
-.manage-item-main { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 110px; }
-.manage-item-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .btn-edit-chord, .btn-copy-chord, .btn-delete-chord { padding: 7px 10px; }
 .btn-copy-chord {
   background: var(--bg3); color: var(--accent-dark);
   border: 1px solid var(--border); border-radius: 8px;
   font-size: 13px; cursor: pointer;
 }
-
-/* ---------- Toasts / sound button ---------- */
-.btn-sound {
-  margin-left: auto; flex-shrink: 0;
-  width: 36px; height: 36px; border-radius: 50%;
-  border: 1px solid var(--border); background: var(--card);
-  font-size: 18px; line-height: 1; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-}
-.btn-sound:active { background: var(--bg3); }
-.btn-sound.off { opacity: 0.55; background: var(--bg); }
-
-/* ---------- Quiz: score line ---------- */
-.quiz-scorebar {
-  display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  margin: 10px 12px 0; padding: 7px 12px;
-  background: var(--bg3); border: 1px solid var(--border);
-  border-radius: 10px; flex-shrink: 0;
-  font-family: 'Oswald', sans-serif; font-size: 15px; color: var(--text);
-}
-.quiz-scorebar b { font-weight: 700; }
 .score-item { white-space: nowrap; }
 .score-streak { color: var(--text-muted); transition: color 0.2s, transform 0.2s; }
 .score-streak.hot { color: #e65100; transform: scale(1.08); }
-
-/* ---------- Quiz: collapsible settings ---------- */
-.settings-toggle {
-  display: flex; align-items: center; gap: 8px;
-  width: calc(100% - 24px); margin: 8px 12px 0;
-  background: var(--card); border: 1px solid var(--border);
-  border-radius: 10px; padding: 8px 10px;
-  cursor: pointer; text-align: left; flex-shrink: 0;
-  font-family: 'Source Sans 3', sans-serif; color: var(--text);
-}
-.settings-toggle:active { background: var(--bg3); }
-.settings-toggle-main { font-size: 13px; font-weight: 700; white-space: nowrap; }
-.settings-summary {
-  flex: 1; min-width: 0;
-  font-size: 11px; color: var(--text-muted);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.settings-arrow { font-size: 10px; color: var(--text-muted); transition: transform 0.2s; flex-shrink: 0; }
-.settings-toggle.open .settings-arrow { transform: rotate(180deg); }
-
-/* The settings block is folded by default and opens with the .open class */
-.quiz-toggles.quiz-settings { display: none; }
-.quiz-toggles.quiz-settings.open { display: flex; }
-
 /* ---------- Quiz: extra setting controls ---------- */
 .fret-range { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 12px; }
 .mini-select {
@@ -625,19 +404,6 @@ html, body {
 }
 .mini-select:focus { border-color: var(--accent); }
 .quiz-toggle-row.stack { flex-direction: column; align-items: stretch; gap: 6px; }
-
-/* ---------- Quiz: Hint button ---------- */
-.btn-hint {
-  width: calc(100% - 24px); margin: 0 12px 8px;
-  background: var(--card); color: var(--accent-dark);
-  border: 1px solid var(--accent); border-radius: 10px;
-  padding: 10px; font-size: 14px; font-weight: 600;
-  cursor: pointer; font-family: 'Source Sans 3', sans-serif;
-  flex-shrink: 0;
-}
-.btn-hint:active { background: var(--bg3); }
-.btn-hint:disabled { color: var(--text-muted); border-color: var(--border); cursor: not-allowed; opacity: 0.7; }
-
 /* ---------- Quiz: help after wrong answers ---------- */
 @keyframes answerPulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(25,118,210,0.55); }
@@ -657,15 +423,6 @@ html, body {
   animation: ringPulse 1s ease-in-out infinite;
   pointer-events: none;
 }
-
-/* =========================================================
-   Chord quiz (screen-chordquiz)
-   Re-uses .quiz-layout, .quiz-left, .quiz-right, .quiz-topbar,
-   .quiz-scorebar, .settings-toggle, .quiz-toggles, .quiz-question,
-   .quiz-answer-panel, .quiz-answer-btn, .btn-next
-   ========================================================= */
-#screen-chordquiz { flex-direction: row; }
-
 .cq-chord-name {
   font-family: 'Oswald', sans-serif;
   font-size: 26px; font-weight: 700; color: var(--text);
@@ -674,20 +431,17 @@ html, body {
   border-radius: var(--radius); padding: 10px 12px;
 }
 .cq-chord-name.hidden { display: none; }
-
 .cq-diagram-container {
   width: 100%; height: 100%;
   display: flex; align-items: center; justify-content: center;
 }
 .cq-diagram-container svg { max-width: 100%; max-height: 100%; }
-
 .cq-empty {
   margin: 12px; padding: 14px;
   background: var(--bg3); border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text-muted); font-size: 14px; text-align: center; line-height: 1.4;
 }
-
 /* Root-note chips (A-G) */
 .root-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .chip {
@@ -698,7 +452,6 @@ html, body {
   cursor: pointer; transition: all 0.15s;
 }
 .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-
 /* Positions in the chord diagram (SVG) */
 .cq-pos { cursor: pointer; }
 .cq-pos-bg {
@@ -722,16 +475,9 @@ html, body {
   fill: var(--red); stroke: var(--red); stroke-dasharray: none;
   animation: wrongFlash 0.5s ease;
 }
-
-
-/* =========================================================
-   v4.0 additions
-   ========================================================= */
-
 /* Home: pills under each other, full width */
 .home-pills { justify-content: flex-start; gap: 14px; padding-top: 28px; }
 .home-pills .btn-quiz-home { padding: 22px 10px; font-size: 20px; }
-
 /* Edit / Copy / Delete directly under each chord in the view */
 .chord-card-actions {
   display: flex; flex-wrap: wrap; justify-content: center;
@@ -740,16 +486,8 @@ html, body {
 .chord-card-actions .btn-edit-chord,
 .chord-card-actions .btn-copy-chord,
 .chord-card-actions .btn-delete-chord { padding: 9px 14px; font-size: 14px; }
-
-
-/* =========================================================
-   v5.0 additions: ear quizzes, metronome, tuner
-   ========================================================= */
-#screen-earnote, #screen-earchord { flex-direction: row; }
-
 .home-pills { overflow-y: auto; }
 .home-pills .btn-quiz-home { flex-shrink: 0; }
-
 /* ---------- stepper (− value +) ---------- */
 .stepper { display: flex; align-items: center; gap: 6px; }
 .step-btn {
@@ -764,26 +502,7 @@ html, body {
   font-family: 'Oswald', sans-serif; font-size: 16px; font-weight: 600; color: var(--text);
 }
 .step-val.wide { min-width: 96px; }
-
-/* ---------- replay button (always easy to reach) ---------- */
-.btn-replay {
-  width: calc(100% - 24px); margin: 0 12px 8px;
-  background: var(--accent); color: #fff;
-  border: none; border-radius: 12px;
-  padding: 16px 10px; font-size: 18px; font-weight: 700;
-  cursor: pointer; font-family: 'Source Sans 3', sans-serif;
-  box-shadow: 0 3px 10px rgba(25,118,210,0.3); flex-shrink: 0;
-}
-.btn-replay:active { background: var(--accent-dark); transform: scale(0.98); }
-.btn-replay:disabled { background: var(--border); color: var(--text-muted); box-shadow: none; cursor: not-allowed; }
-
 .mic-note { font-size: 11px; color: var(--text-muted); text-align: center; line-height: 1.35; }
-.quiz-question { white-space: pre-line; }
-
-/* ---------- ear quiz: right panel ---------- */
-.en-right { position: relative; flex-direction: column; gap: 6px; }
-.en-right .quiz-fretboard-container { flex: 1; min-height: 0; }
-
 .en-mic-panel {
   width: 100%; flex-shrink: 0;
   background: var(--card); border: 2px solid var(--border);
@@ -795,35 +514,12 @@ html, body {
 .en-mic-panel.ok   { background: #e8f5e9; border-color: var(--green); color: #2e7d32; }
 .en-mic-panel.near { background: #fff8e1; border-color: var(--yellow); color: #8d6e00; }
 .en-mic-panel.far  { background: #fdecea; border-color: var(--red); color: #c62828; }
-
-/* Focus mode: the left menu is hidden => more room for the fretboard */
-.en-float { display: none; }
-.quiz-layout.focus .quiz-left { display: none; }
-.quiz-layout.focus .en-float {
-  display: flex; align-items: center; gap: 6px; flex-shrink: 0; width: 100%;
-  padding: 2px 0;
-}
-.en-float-msg {
-  flex: 1; min-width: 0; font-family: 'Oswald', sans-serif; font-size: 14px; color: var(--text);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.en-float-count { font-family: 'Oswald', sans-serif; font-size: 14px; font-weight: 700; color: var(--accent); }
-.en-float-btn {
-  background: var(--accent); color: #fff; border: none; border-radius: 10px;
-  padding: 9px 14px; font-size: 15px; font-weight: 700; cursor: pointer;
-  font-family: 'Source Sans 3', sans-serif; flex-shrink: 0;
-}
-.en-float-btn:active { background: var(--accent-dark); }
-.en-float-btn:disabled { background: var(--border); color: var(--text-muted); }
-#en-focus-bar-close { background: var(--card); color: var(--accent); border: 1px solid var(--border); }
-
 /* Ear chord: "listening" placeholder */
 .ec-listen {
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   font-family: 'Oswald', sans-serif; font-size: 34px; font-weight: 700; color: var(--accent);
 }
 .ec-listen-icon { font-size: 64px; }
-
 /* ---------- metronome ---------- */
 .met-content, .tuner-content {
   flex: 1; overflow-y: auto; min-height: 0;
@@ -843,13 +539,11 @@ html, body {
 .met-bpm:focus { border-bottom-color: var(--accent); }
 .met-unit { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 3px; color: var(--text-muted); margin-top: 4px; }
 .met-tempo-name { font-size: 15px; color: var(--accent); font-weight: 600; min-height: 20px; }
-
 .met-beats { display: flex; gap: 10px; justify-content: center; min-height: 22px; flex-wrap: wrap; }
 .met-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--border); transition: background 0.05s, transform 0.05s; }
 .met-dot.first { border: 2px solid var(--accent); }
 .met-dot.on { background: var(--accent); transform: scale(1.3); }
 .met-dot.first.on { background: var(--red); border-color: var(--red); }
-
 .met-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 380px; }
 .met-step {
   background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -858,7 +552,6 @@ html, body {
   touch-action: manipulation; box-shadow: 0 2px 8px rgba(31,41,55,0.08);
 }
 .met-step:active { background: var(--bg3); transform: scale(0.97); }
-
 .met-start {
   width: 100%; max-width: 380px;
   background: var(--accent); color: #fff; border: none; border-radius: 16px;
@@ -868,7 +561,6 @@ html, body {
 }
 .met-start:active { background: var(--accent-dark); }
 .met-start.running { background: var(--red); box-shadow: 0 4px 14px rgba(229,57,53,0.35); }
-
 .met-tap {
   width: 100%; max-width: 380px;
   background: var(--bg3); color: var(--accent-dark);
@@ -877,13 +569,11 @@ html, body {
   touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 .met-tap.hit, .met-tap:active { background: var(--accent); color: #fff; }
-
 .met-settings {
   width: 100%; max-width: 380px;
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 12px; display: flex; flex-direction: column; gap: 10px;
 }
-
 /* ---------- tuner ---------- */
 .tuner-display { width: 100%; max-width: 380px; text-align: center; }
 .tuner-note { font-family: 'Oswald', sans-serif; font-size: 96px; font-weight: 700; line-height: 1; color: var(--text); }
@@ -895,14 +585,19 @@ html, body {
 }
 .tuner-center { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 2px; background: var(--green); transform: translateX(-50%); }
 .tuner-tick { position: absolute; top: 5px; font-size: 18px; color: var(--text-muted); }
-.tuner-tick.left { left: 12px; } .tuner-tick.right { right: 12px; }
+.tuner-tick.left { left: 12px; }
+ .tuner-tick.right { right: 12px; }
 .tuner-needle {
   position: absolute; top: -4px; bottom: -4px; left: 50%; width: 6px; margin-left: -3px;
   border-radius: 3px; background: var(--text-muted); transition: left 0.12s ease-out, background 0.15s;
 }
-.tuner-needle.ok { background: var(--green); } .tuner-needle.near { background: var(--yellow); } .tuner-needle.far { background: var(--red); }
+.tuner-needle.ok { background: var(--green); }
+ .tuner-needle.near { background: var(--yellow); }
+ .tuner-needle.far { background: var(--red); }
 .tuner-verdict { font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 700; min-height: 30px; color: var(--text-muted); }
-.tuner-verdict.ok { color: #2e7d32; } .tuner-verdict.near { color: #8d6e00; } .tuner-verdict.far { color: #c62828; }
+.tuner-verdict.ok { color: #2e7d32; }
+ .tuner-verdict.near { color: #8d6e00; }
+ .tuner-verdict.far { color: #c62828; }
 .tuner-hz { font-size: 13px; color: var(--text-muted); min-height: 18px; }
 .tu-strings-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
 .tu-strings { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: 100%; max-width: 380px; }
@@ -911,12 +606,11 @@ html, body {
   padding: 10px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
   font-family: 'Oswald', sans-serif; color: var(--text);
 }
-.tu-string b { font-size: 22px; } .tu-string small { font-size: 10px; color: var(--text-muted); }
+.tu-string b { font-size: 22px; }
+ .tu-string small { font-size: 10px; color: var(--text-muted); }
 .tu-string:active, .tu-string.playing { background: var(--bg3); }
 .tu-string.detected { background: var(--accent); color: #fff; border-color: var(--accent); }
 .tu-string.detected small { color: #dbeafe; }
-
-
 /* =========================================================
    v5.1 addition: pill that links out of the app
    ========================================================= */
@@ -926,8 +620,6 @@ a.btn-link-out {
   border: 2px solid var(--accent);
 }
 a.btn-link-out:active { background: var(--accent); color: white; }
-
-
 /* =========================================================
    v5.5: home screen - credit pop-over (top bar) + floating sound status. Neither takes room from the menu.
    ========================================================= */

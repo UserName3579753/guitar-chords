@@ -1,4 +1,4 @@
-// sw.js v1.1 - always load the NEWEST app files (network first), fall back to the stored copy when the net is slow/off
+// sw.js v1.2 - always load the NEWEST app files (network first), fall back to the stored copy when the net is slow/off
 // ---------------------------------------------------------------------------
 // Why: GitHub Pages tells the phone it may keep files for 10 minutes, and iOS keeps home-screen apps even longer.
 // This service worker asks GitHub for every app file each time the app opens (a cheap "has it changed?" check,
@@ -12,7 +12,7 @@
 const CACHE          = 'guitar-app-v1';       // stored copies of the app files (the sound files have their own storage)
 const CACHE_PREFIX   = 'guitar-app-';
 const NET_TIMEOUT_MS = 6000;                  // slow net: use the stored copy after this long
-const CORE = ['./', 'index.html', 'style.css', 'app.js', 'sound.js', 'shared.js', 'pitch.js', 'quiz.js', 'chordquiz.js',
+const CORE = ['./', 'index.html', 'style.css', 'landscape.css', 'app.js', 'sound.js', 'shared.js', 'pitch.js', 'quiz.js', 'chordquiz.js',
               'earnote.js', 'earchord.js', 'metronome.js', 'tuner.js', 'manifest.json', 'icon.png', 'hand.jpg'];
 
 const scopeUrl = () => self.registration.scope;

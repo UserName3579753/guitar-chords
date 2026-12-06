@@ -1,4 +1,4 @@
-// chordquiz.js v1.1 - Chord Quiz (horizontal diagram) (free choice: tap a position, then tap its note)
+// chordquiz.js v1.2 - Chord Quiz (landscape layout: settings fold down from the top menu) (horizontal diagram) (free choice: tap a position, then tap its note)
 // ---------------------------------------------------------------------------
 // Uses the chords you have saved. A chord is shown as a diagram. Every string
 // that sounds (fretted notes, barres and open strings) is a "position".
@@ -13,6 +13,7 @@
 //   barres:  [{ fret, fromString, toString, finger }]
 //   favorite: true / false   (added by the star in app.js)
 // ---------------------------------------------------------------------------
+import { setupSettingsPanel } from './shared.js';
 import { playChordString, unlockAudio, toggleSound, isSoundOn, isSoundSupported, stopAll } from './sound.js';
 
 const OPEN_MIDI   = [40, 45, 50, 55, 59, 64];   // E2 A2 D3 G3 B3 E4 (low -> high)
@@ -127,8 +128,8 @@ function nextChord() {
     empty.textContent = S.chords.length === 0
       ? 'You have no chords yet. Add some under Chords first.'
       : (S.favsOnly
-          ? 'No favorite chords match these settings. Tap the star on a chord, or change Settings.'
-          : 'No chords match these settings. Open Settings and select more root notes.');
+          ? 'No favorite chords match these settings. Tap the star on a chord, or change ⚙ Settings.'
+          : 'No chords match these settings. Open ⚙ Settings and select more root notes.');
     $('cq-chord-name').textContent = '';
     updateInfo(); renderDiagram();
     return;
@@ -154,7 +155,7 @@ function updateInfo() {
   } else counter.style.display = 'none';
   $('btn-cq-next').disabled = !S.chord || S.done.size < S.positions.length;
   $('cq-question').textContent = !S.chord ? '—'
-    : (S.done.size >= S.positions.length ? 'Well done! Tap Next chord.'
+    : (S.done.size >= S.positions.length ? 'Well done! Tap Next.'
        : (S.selected === null ? 'Tap a position, then its note' : 'Now tap the note'));
 }
 
@@ -335,10 +336,8 @@ $('cq-roots').querySelectorAll('.chip').forEach(chip => {
   });
 });
 
-$('btn-cq-settings').addEventListener('click', () => {
-  $('btn-cq-settings').classList.toggle('open');
-  $('cq-settings').classList.toggle('open');
-});
+// Settings panel: folds down from the top menu (closed to start with)
+setupSettingsPanel({ button: 'btn-cq-settings', panel: 'cq-settings', backdrop: 'cq-backdrop', done: 'cq-settings-done' });
 
 // =====================
 // Buttons

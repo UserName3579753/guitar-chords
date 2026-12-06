@@ -1,4 +1,4 @@
-// earchord.js v1.0 - Ear Quiz: Find the chord
+// earchord.js v1.1 - Ear Quiz: Find the chord (landscape layout: settings fold down, repeat in the bottom bar)
 // ---------------------------------------------------------------------------
 // The app strums one of YOUR saved chords. You find it on your guitar and tap
 // its name. After the answer the diagram is shown (can be switched off).
@@ -9,7 +9,7 @@
 //
 // app.js:  import { enterEarChord } from './earchord.js';  enterEarChord(allChords)
 // ---------------------------------------------------------------------------
-import { $, toast, setupToggle, setupFold, showScore, createRepeater, wireRepeat } from './shared.js';
+import { $, toast, setupToggle, setupSettingsPanel, isLandscape, onOrientationChange, showScore, createRepeater, wireRepeat } from './shared.js';
 import { playChord, stopAll, unlockAudio } from './sound.js';
 import { computePositions } from './chordquiz.js';
 
@@ -28,7 +28,7 @@ let audioUnlocked = false;
 const nameBtns = {};                                   // chord name -> button
 
 const norm = n => String(n || '').trim().toLowerCase();
-const rep = createRepeater(() => { if (S.chord && !S.answered) strum(); });
+const rep = createRepeater(() => { if (S.chord && !S.answered && isLandscape()) strum(); });
 
 function chordFrets(chord) {
   const frets = [-1, -1, -1, -1, -1, -1];
@@ -39,7 +39,7 @@ function strum() {
   if (!S.chord) return;
   try { playChord(chordFrets(S.chord)); } catch (e) { toast('Sound is not available on this device'); }
 }
-function hearQuestion() { if (!S.chord || S.answered) return; strum(); rep.start(); }
+function hearQuestion() { if (!S.chord || S.answered || !isLandscape()) return; strum(); rep.start(); }   // the quiz only runs with the phone sideways
 
 function clearAutoNext() { if (S.timer) { clearTimeout(S.timer); S.timer = null; } }
 function scheduleAutoNext() {
@@ -92,8 +92,8 @@ function nextChord() {
     empty.style.display = 'block';
     empty.textContent = S.chords.length === 0
       ? 'You have no chords yet. Add some under Chords first.'
-      : (S.favsOnly ? 'No favorite chords match these settings. Tap the star on a chord, or change Settings.'
-                    : 'No chords match these settings. Open Settings and select more root notes.');
+      : (S.favsOnly ? 'No favorite chords match these settings. Tap the star on a chord, or change ⚙ Settings.'
+                    : 'No chords match these settings. Open ⚙ Settings and select more root notes.');
     $('ec-question').textContent = '—';
     updateButtons(); renderDiagram();
     return;
@@ -103,7 +103,7 @@ function nextChord() {
   if (pool.length > 1 && S.chord) cands = pool.filter(c => norm(c.name) !== norm(S.chord.name) || c.id !== S.chord.id);
   if (!cands.length) cands = pool;
   S.chord = cands[Math.floor(Math.random() * cands.length)];
-  $('ec-question').textContent = '🔊 Listen, find the chord on your guitar, then tap its name';
+  $('ec-question').textContent = '🔊 Listen, find the chord, then tap its name';
   updateButtons(); renderDiagram();
   hearQuestion();
 }
@@ -204,7 +204,7 @@ setupToggle('ec-t-autonext', v => { S.autoNext = v === 'on'; if (!S.autoNext) cl
 setupToggle('ec-t-help',     v => { S.help = v === 'on'; if (!S.help) Object.values(nameBtns).forEach(b => b.classList.remove('pulse')); });
 setupToggle('ec-t-diagram',  v => { S.showDiagram = v === 'show'; renderDiagram(); });
 wireRepeat({ toggle: 'ec-t-repeat', row: 'ec-repeat-row', minus: 'ec-rep-minus', plus: 'ec-rep-plus', value: 'ec-rep-value' }, rep, updateSummary);
-setupFold('ec-btn-settings', 'ec-settings');
+setupSettingsPanel({ button: 'ec-btn-settings', panel: 'ec-settings', backdrop: 'ec-backdrop', done: 'ec-settings-done' });
 
 $('ec-roots').querySelectorAll('.chip').forEach(chip => {
   chip.addEventListener('click', () => {
@@ -218,6 +218,14 @@ $('ec-roots').querySelectorAll('.chip').forEach(chip => {
 });
 
 $('ec-replay').addEventListener('click', hearQuestion);
+
+// Phone turned upright: the quiz pauses (no sound). Turned sideways again: it carries on.
+onOrientationChange(landscape => {
+  if (!$('screen-earchord').classList.contains('active')) return;
+  if (!landscape) { clearAutoNext(); rep.stop(); stopAll(); }
+  else if (S.answered) nextChord();
+  else if (S.chord) hearQuestion();
+});
 $('btn-ec-next').addEventListener('click', nextChord);
 $('ec-back').addEventListener('click', () => {
   clearAutoNext(); rep.stop(); stopAll();

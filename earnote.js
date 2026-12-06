@@ -1,4 +1,4 @@
-// earnote.js v1.0 - Ear Quiz: Find the note
+// earnote.js v1.1 - Ear Quiz: Find the note (landscape layout: settings fold down, repeat + microphone in the bottom bar)
 // ---------------------------------------------------------------------------
 // The app plays a tone. You find it on your guitar and tap string + fret on the
 // fretboard (frets 0-12). The same tone (same octave) can often be played in
@@ -11,7 +11,7 @@
 //   - Help after 2 wrong answers, Hint button, String hint, Reveal note name, Hear taps, Smart
 // ---------------------------------------------------------------------------
 import { $, NOTES_SHARP, NOTES_FLAT, NATURAL_NOTES, noteLabel, describeGap, toast, pickWeighted,
-         setupToggle, setToggleValue, setupFold, showScore, createRepeater, wireRepeat, fillNumberSelect } from './shared.js';
+         setupToggle, setToggleValue, setupSettingsPanel, isLandscape, onOrientationChange, showScore, createRepeater, wireRepeat, fillNumberSelect } from './shared.js';
 import { playNote, unlockAudio, stopAll } from './sound.js';
 import { startMic, stopMic, pauseMic, micSupported, micError } from './pitch.js';
 
@@ -28,7 +28,7 @@ const S = {
   autoNext: true, help: true, hearTaps: true, reveal: true, strHint: false, smart: true,
   mic: false, micAuto: false,
   question: null, playPos: null, answered: false, wrong: 0, scored: false,
-  dots: [], hints: [], helpPos: null, qid: 0, timer: null, focus: false,
+  dots: [], hints: [], helpPos: null, qid: 0, timer: null,
   score: { correct: 0, total: 0, streak: 0 }, misses: {}
 };
 let audioUnlocked = false;
@@ -39,7 +39,7 @@ const pcName = midi => (flat() ? NOTES_FLAT : NOTES_SHARP)[midi % 12];
 const posKey = p => p.string + ':' + p.fret;
 
 // ---------- tone repeater ----------
-const rep = createRepeater(() => { if (S.question && !S.answered) playTone(); });
+const rep = createRepeater(() => { if (S.question && !S.answered && isLandscape()) playTone(); });
 
 function playTone() {
   const p = S.playPos;
@@ -48,7 +48,7 @@ function playTone() {
   playNote(5 - p.string, p.fret);       // sound.js wants 0 = low E
 }
 function hearQuestion() {               // play now and (re)start the repeat countdown
-  if (!S.question || S.answered) return;
+  if (!S.question || S.answered || !isLandscape()) return;     // the quiz only runs with the phone sideways
   playTone();
   rep.start();
 }
@@ -112,7 +112,7 @@ function nextQuestion() {
   const pool = getPool();
   if (!pool.length) {
     S.question = null;
-    $('en-question').textContent = 'No notes match these settings. Open Settings and change them.';
+    $('en-question').textContent = 'No notes match these settings. Open ⚙ Settings and change them.';
     updateButtons(); renderFretboard();
     return;
   }
@@ -139,15 +139,13 @@ function updateQuestionText() {
   if (!q) return;
   if (S.answered) {
     el.textContent = S.reveal ? `✓ It was ${q.label}` : '✓ Well done!';
-    $('en-float-msg').textContent = el.textContent;
     return;
   }
   let t = S.mode === 'one'
-    ? '🔊 Listen, find the tone on your guitar, then tap it'
-    : '🔊 Listen and tap ALL places where this tone is found';
-  if (S.strHint) t += '\n' + stringHintText();
+    ? '🔊 Listen, find the tone, then tap it'
+    : '🔊 Listen and tap ALL places with this tone';
+  if (S.strHint) t += ' · ' + stringHintText();
   el.textContent = t;
-  $('en-float-msg').textContent = S.strHint ? stringHintText() : (S.mode === 'one' ? '🔊 Find the tone' : '🔊 Find all places');
 }
 
 function updateButtons() {
@@ -158,13 +156,10 @@ function updateButtons() {
   const counter = $('en-counter');
   if (isAll) { counter.style.display = 'block'; counter.textContent = `${found} / ${total} found`; }
   else counter.style.display = 'none';
-  $('en-float-count').textContent = isAll ? `${found} / ${total}` : '';
   const nextOff = isAll ? found < total : !q;
   $('en-next').disabled = nextOff;
-  $('en-focus-next').disabled = nextOff;
   $('en-hint').disabled = !q || S.answered;
   $('en-replay').disabled = !q || S.answered;
-  $('en-focus-replay').disabled = !q || S.answered;
 }
 
 // ---------- answering ----------
@@ -291,18 +286,18 @@ $('en-fretboard-container').addEventListener('click', e => {
 
 // ---------- microphone helper ----------
 let lastReading = null;
-function showMicPanel(on) { $('en-mic-panel').style.display = on ? 'block' : 'none'; $('en-row-micauto').style.display = on ? 'flex' : 'none'; }
+function showMicPanel(on) { $('en-mic-panel').style.display = on ? 'flex' : 'none'; $('en-row-micauto').style.display = on ? 'flex' : 'none'; }
 function micFeedbackRefresh() { lastReading = null; if (S.mic) onMic(null); }   // a new tone: forget the old reading
 
 function onMic(r) {
   lastReading = r;
   const box = $('en-mic-panel'), line = $('en-mic-line'), verdict = $('en-mic-verdict');
   if (!r) {
-    line.textContent = '🎤 Listening… play the tone on your guitar';
+    line.textContent = '🎤 Listening… play the tone';
     verdict.textContent = ''; box.className = 'en-mic-panel';
     return;
   }
-  line.textContent = `You played: ${noteLabel(r.nearest, flat())}`;
+  line.textContent = `You played ${noteLabel(r.nearest, flat())}`;
   const q = S.question;
   if (!q) { verdict.textContent = ''; box.className = 'en-mic-panel'; return; }
   const diff = r.nearest - q.midi;
@@ -315,7 +310,7 @@ function onMic(r) {
     verdict.textContent = `Right note, but ${describeGap(diff)} too ${diff > 0 ? 'high' : 'low'}`;
     box.className = 'en-mic-panel near';
   } else {
-    verdict.textContent = `${diff > 0 ? '▲ Too high' : '▼ Too low'} – ${describeGap(diff)} ${diff > 0 ? 'above' : 'below'} the tone`;
+    verdict.textContent = `${diff > 0 ? '▲ Too high' : '▼ Too low'} – ${describeGap(diff)}`;
     box.className = 'en-mic-panel far';
   }
 }
@@ -359,7 +354,7 @@ setupToggle('en-t-smart',   v => { S.smart = v === 'on'; });
 setupToggle('en-t-mic',     v => { if (v === 'on') enableMic(); else disableMic(); });
 setupToggle('en-t-micauto', v => { S.micAuto = v === 'on'; });
 wireRepeat({ toggle: 'en-t-repeat', row: 'en-repeat-row', minus: 'en-rep-minus', plus: 'en-rep-plus', value: 'en-rep-value' }, rep, updateSummary);
-setupFold('en-btn-settings', 'en-settings');
+setupSettingsPanel({ button: 'en-btn-settings', panel: 'en-settings', backdrop: 'en-backdrop', done: 'en-settings-done' });
 
 // strings dropdown
 const stringBtn = $('en-btn-string-select'), stringDrop = $('en-string-dropdown');
@@ -387,26 +382,25 @@ $('en-fret-from').addEventListener('change', () => onFretChange('from'));
 $('en-fret-to').addEventListener('change', () => onFretChange('to'));
 
 // ---------- buttons ----------
-const replay = () => hearQuestion();
-$('en-replay').addEventListener('click', replay);
-$('en-focus-replay').addEventListener('click', replay);
+$('en-replay').addEventListener('click', hearQuestion);
 $('en-next').addEventListener('click', nextQuestion);
-$('en-focus-next').addEventListener('click', nextQuestion);
 $('en-hint').addEventListener('click', onHint);
 
-function setFocus(on) {                 // hide the left panel => more room for the fretboard
-  S.focus = on;
-  $('en-layout').classList.toggle('focus', on);
-}
-$('en-focus').addEventListener('click', () => setFocus(!S.focus));
-$('en-focus-bar-close').addEventListener('click', () => setFocus(false));
+// Phone turned upright: the quiz pauses (no sound, microphone off). Turned sideways again: it carries on.
+onOrientationChange(landscape => {
+  if (!$('screen-earnote').classList.contains('active')) return;
+  if (!landscape) {
+    clearAutoNext(); rep.stop(); stopAll();
+    if (S.mic) disableMic();
+  } else if (S.answered) nextQuestion();
+  else if (S.question) hearQuestion();
+});
 
 $('en-back').addEventListener('click', () => {
   clearAutoNext(); rep.stop(); stopAll();
   if (S.mic) disableMic();
   S.qid++;
   S.score = { correct: 0, total: 0, streak: 0 }; S.misses = {};
-  setFocus(false);
   window.showScreen('home');
 });
 
@@ -415,7 +409,6 @@ export function enterEarNote() {
   if (!audioUnlocked) { unlockAudio(); audioUnlocked = true; }   // inside a tap
   S.score = { correct: 0, total: 0, streak: 0 }; S.misses = {}; S.question = null;
   if (S.mic) disableMic(); else showMicPanel(false);
-  setFocus(false);
   showScore('en-', S.score);
   updateSummary();
   window.showScreen('earnote');

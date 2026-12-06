@@ -1,4 +1,4 @@
-<!-- v5.5 - home screen: (i) credit note moved to the top bar (pop-over), sound status floats at the bottom -->
+<!-- v5.7 - all four quizzes rebuilt for landscape: menu on top, settings fold down, game buttons at the bottom -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="Guitar" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="landscape.css" />
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet" />
 </head>
 <body>
@@ -38,7 +39,7 @@
         <div class="home-top-right">
           <button id="btn-credit" class="btn-icon" aria-label="Sound credits and app version" aria-expanded="false">ⓘ</button>
           <button id="btn-logout" class="btn-icon" title="Sign out">⏻</button>
-          <div id="credit-text" class="credit-pop">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.<br/>App version 5.5</div>
+          <div id="credit-text" class="credit-pop">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.<br/>App version 5.7</div>
         </div>
       </div>
       <div class="home-content home-pills">
@@ -160,33 +161,24 @@
       </div>
     </div>
 
-    <!-- Quiz Screen (landscape) -->
-    <div id="screen-quiz" class="screen">
-      <div class="quiz-layout">
-
-        <!-- LEFT PANEL: score, settings, question, controls -->
-        <div class="quiz-left">
-          <div class="quiz-topbar">
-            <button class="btn-back" id="btn-quiz-back">‹ Back</button>
-            <span class="quiz-title">Fretboard Quiz</span>
-            <button class="btn-sound" id="btn-quiz-sound" type="button" title="Sound on/off">🔊</button>
+    <!-- Quiz Screen (landscape: menu on top, fretboard in the middle, game buttons at the bottom) -->
+    <div id="screen-quiz" class="screen ls-screen">
+      <div class="ls-game">
+        <div class="ls-topwrap">
+          <div class="ls-top">
+            <button class="ls-back" id="btn-quiz-back" type="button">‹ Back</button>
+            <span class="ls-title">Fretboard Quiz</span>
+            <div class="ls-score">
+              <span class="score-item">✓ <b id="score-correct">0</b> / <b id="score-total">0</b></span>
+              <span class="score-item"><b id="score-percent">–</b></span>
+              <span class="score-item score-streak" id="score-streak">🔥 0 in a row</span>
+            </div>
+            <button class="ls-btn" id="btn-quiz-settings" type="button">⚙ Settings <span class="ls-arrow">▼</span></button>
+            <button class="ls-iconbtn" id="btn-quiz-sound" type="button" title="Sound on/off">🔊</button>
           </div>
-
-          <!-- Score line -->
-          <div class="quiz-scorebar" id="quiz-scorebar">
-            <span class="score-item">✓ <b id="score-correct">0</b> / <b id="score-total">0</b></span>
-            <span class="score-item"><b id="score-percent">–</b></span>
-            <span class="score-item score-streak" id="score-streak">🔥 0 in a row</span>
-          </div>
-
-          <!-- Collapsible settings -->
-          <button class="settings-toggle" id="btn-quiz-settings" type="button">
-            <span class="settings-toggle-main">⚙ Settings</span>
-            <span class="settings-summary" id="quiz-settings-summary"></span>
-            <span class="settings-arrow">▼</span>
-          </button>
-
-          <div class="quiz-toggles quiz-settings" id="quiz-settings">
+          <div class="ls-rotate">↻ Turn your phone sideways to start the quiz.<br/>You can set your settings here first.</div>
+          <div class="ls-settings" id="quiz-settings">
+            <div class="ls-settings-head"><b>⚙ Settings</b><span id="quiz-settings-summary"></span></div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Quiz type</span>
               <div class="mini-toggle" id="toggle-quiz-type">
@@ -280,61 +272,46 @@
                 <button class="mini-btn" data-val="off">Off</button>
               </div>
             </div>
+          
+            <button class="ls-done" id="quiz-settings-done" type="button">✓ Done</button>
           </div>
-
-          <!-- Question -->
-          <div class="quiz-question-box">
-            <p class="quiz-question" id="quiz-question">—</p>
-          </div>
-
-          <!-- Answer buttons (Name it) -->
-          <div id="quiz-answer-panel" class="quiz-answer-panel"></div>
-
-          <!-- Find-all counter -->
-          <div id="quiz-counter" class="quiz-counter" style="display:none;"></div>
-
-          <!-- Hint (Find all) -->
-          <button id="btn-quiz-hint" class="btn-hint" type="button" style="display:none;">💡 Hint</button>
-
-          <!-- Next button -->
-          <button id="btn-next-question" class="btn-next">Next question ›</button>
         </div>
 
-        <!-- RIGHT PANEL: fretboard -->
-        <div class="quiz-right">
+        <div class="ls-question"><p class="ls-qtext" id="quiz-question">—</p></div>
+
+        <div class="ls-stage">
           <div id="quiz-fretboard-container" class="quiz-fretboard-container"></div>
         </div>
 
+        <div class="ls-bottom">
+          <div id="quiz-answer-panel" class="ls-answers"></div>
+          <div id="quiz-counter" class="ls-counter" style="display:none;"></div>
+          <button id="btn-quiz-hint" class="ls-hint" type="button" style="display:none;">💡 Hint</button>
+          <button id="btn-next-question" class="ls-next" type="button">Next ›</button>
+        </div>
+
+        <div class="ls-backdrop" id="quiz-backdrop"></div>
       </div>
     </div>
 
     <!-- Chord Quiz Screen (landscape) -->
-    <div id="screen-chordquiz" class="screen">
-      <div class="quiz-layout">
-
-        <!-- LEFT PANEL -->
-        <div class="quiz-left">
-          <div class="quiz-topbar">
-            <button class="btn-back" id="btn-cq-back">‹ Back</button>
-            <span class="quiz-title">Chord Quiz</span>
-            <button class="btn-sound" id="btn-cq-sound" type="button" title="Sound on/off">🔊</button>
+    <div id="screen-chordquiz" class="screen ls-screen">
+      <div class="ls-game">
+        <div class="ls-topwrap">
+          <div class="ls-top">
+            <button class="ls-back" id="btn-cq-back" type="button">‹ Back</button>
+            <span class="ls-title">Chord Quiz</span>
+            <div class="ls-score">
+              <span class="score-item">✓ <b id="cq-score-correct">0</b> / <b id="cq-score-total">0</b></span>
+              <span class="score-item"><b id="cq-score-percent">–</b></span>
+              <span class="score-item score-streak" id="cq-score-streak">🔥 0 in a row</span>
+            </div>
+            <button class="ls-btn" id="btn-cq-settings" type="button">⚙ Settings <span class="ls-arrow">▼</span></button>
+            <button class="ls-iconbtn" id="btn-cq-sound" type="button" title="Sound on/off">🔊</button>
           </div>
-
-          <!-- Score line -->
-          <div class="quiz-scorebar" id="cq-scorebar">
-            <span class="score-item">✓ <b id="cq-score-correct">0</b> / <b id="cq-score-total">0</b></span>
-            <span class="score-item"><b id="cq-score-percent">–</b></span>
-            <span class="score-item score-streak" id="cq-score-streak">🔥 0 in a row</span>
-          </div>
-
-          <!-- Collapsible settings -->
-          <button class="settings-toggle" id="btn-cq-settings" type="button">
-            <span class="settings-toggle-main">⚙ Settings</span>
-            <span class="settings-summary" id="cq-settings-summary"></span>
-            <span class="settings-arrow">▼</span>
-          </button>
-
-          <div class="quiz-toggles quiz-settings" id="cq-settings">
+          <div class="ls-rotate">↻ Turn your phone sideways to start the quiz.<br/>You can set your settings here first.</div>
+          <div class="ls-settings" id="cq-settings">
+            <div class="ls-settings-head"><b>⚙ Settings</b><span id="cq-settings-summary"></span></div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Chord name</span>
               <div class="mini-toggle" id="toggle-cq-showname">
@@ -368,61 +345,49 @@
                 <button class="chip active" data-root="G" type="button">G</button>
               </div>
             </div>
+          
+            <button class="ls-done" id="cq-settings-done" type="button">✓ Done</button>
           </div>
-
-          <!-- Chord name (can be hidden) -->
-          <div class="quiz-question-box">
-            <div class="cq-chord-name" id="cq-chord-name"></div>
-          </div>
-
-          <!-- Instruction -->
-          <div class="quiz-question-box" style="padding-top:0;">
-            <p class="quiz-question" id="cq-question">Tap a position, then its note</p>
-          </div>
-
-          <!-- Note buttons (built by JS) -->
-          <div id="cq-answer-panel" class="quiz-answer-panel"></div>
-
-          <!-- Found counter -->
-          <div id="cq-counter" class="quiz-counter" style="display:none;"></div>
-
-          <!-- Message when no chord matches the settings -->
-          <div id="cq-empty" class="cq-empty" style="display:none;"></div>
-
-          <!-- Next button -->
-          <button id="btn-cq-next" class="btn-next">Next chord ›</button>
         </div>
 
-        <!-- RIGHT PANEL: chord diagram -->
-        <div class="quiz-right">
+        <div class="ls-question">
+          <div class="cq-chord-name" id="cq-chord-name"></div>
+          <p class="ls-qtext" id="cq-question">Tap a position, then its note</p>
+          <div id="cq-empty" class="cq-empty" style="display:none;"></div>
+        </div>
+
+        <div class="ls-stage">
           <div id="cq-diagram" class="cq-diagram-container"></div>
         </div>
 
+        <div class="ls-bottom">
+          <div id="cq-answer-panel" class="ls-answers"></div>
+          <div id="cq-counter" class="ls-counter" style="display:none;"></div>
+          <button id="btn-cq-next" class="ls-next" type="button">Next ›</button>
+        </div>
+
+        <div class="ls-backdrop" id="cq-backdrop"></div>
       </div>
     </div>
 
 
-    <!-- Ear Quiz: Find the note (landscape) -->
-    <div id="screen-earnote" class="screen">
-      <div class="quiz-layout" id="en-layout">
-        <div class="quiz-left">
-          <div class="quiz-topbar">
-            <button class="btn-back" id="en-back">‹ Back</button>
-            <span class="quiz-title">Ear: Find the note</span>
-            <button class="btn-sound" id="en-focus" type="button" title="Hide menu (more room for the fretboard)">⤢</button>
+    <!-- Ear Quiz: Find the note (landscape: menu on top, fretboard in the middle, game buttons at the bottom) -->
+    <div id="screen-earnote" class="screen ls-screen">
+      <div class="ls-game">
+        <div class="ls-topwrap">
+          <div class="ls-top">
+            <button class="ls-back" id="en-back" type="button">‹ Back</button>
+            <span class="ls-title">Ear: Find the note</span>
+            <div class="ls-score">
+              <span class="score-item">✓ <b id="en-score-correct">0</b> / <b id="en-score-total">0</b></span>
+              <span class="score-item"><b id="en-score-percent">–</b></span>
+              <span class="score-item score-streak" id="en-score-streak">🔥 0 in a row</span>
+            </div>
+            <button class="ls-btn" id="en-btn-settings" type="button">⚙ Settings <span class="ls-arrow">▼</span></button>
           </div>
-          <div class="quiz-scorebar">
-            <span class="score-item">✓ <b id="en-score-correct">0</b> / <b id="en-score-total">0</b></span>
-            <span class="score-item"><b id="en-score-percent">–</b></span>
-            <span class="score-item score-streak" id="en-score-streak">🔥 0 in a row</span>
-          </div>
-
-          <button class="settings-toggle" id="en-btn-settings" type="button">
-            <span class="settings-toggle-main">⚙ Settings</span>
-            <span class="settings-summary" id="en-settings-summary"></span>
-            <span class="settings-arrow">▼</span>
-          </button>
-          <div class="quiz-toggles quiz-settings" id="en-settings">
+          <div class="ls-rotate">↻ Turn your phone sideways to start the quiz.<br/>You can set your settings here first.</div>
+          <div class="ls-settings" id="en-settings">
+            <div class="ls-settings-head"><b>⚙ Settings</b><span id="en-settings-summary"></span></div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Find</span>
               <div class="mini-toggle" id="en-t-mode"><button class="mini-btn active" data-val="one">Find once</button><button class="mini-btn" data-val="all">Find all</button></div>
@@ -451,18 +416,6 @@
               <div class="mini-toggle" id="en-t-acc"><button class="mini-btn active" data-val="sharp">#</button><button class="mini-btn" data-val="flat">b</button></div>
             </div>
             <div class="quiz-toggle-row">
-              <span class="quiz-toggle-label">Repeat tone</span>
-              <div class="mini-toggle" id="en-t-repeat"><button class="mini-btn active" data-val="demand">On demand</button><button class="mini-btn" data-val="auto">Auto</button></div>
-            </div>
-            <div class="quiz-toggle-row" id="en-repeat-row" style="display:none;">
-              <span class="quiz-toggle-label">Every</span>
-              <div class="stepper">
-                <button class="step-btn" id="en-rep-minus" type="button">−</button>
-                <span class="step-val" id="en-rep-value">5.0 s</span>
-                <button class="step-btn" id="en-rep-plus" type="button">+</button>
-              </div>
-            </div>
-            <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Auto-next</span>
               <div class="mini-toggle" id="en-t-autonext"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
             </div>
@@ -486,66 +439,70 @@
               <span class="quiz-toggle-label">Smart</span>
               <div class="mini-toggle" id="en-t-smart"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
             </div>
-            <div class="quiz-toggle-row">
-              <span class="quiz-toggle-label">🎤 Microphone</span>
-              <div class="mini-toggle" id="en-t-mic"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
+            <p class="mic-note" style="grid-column:1 / -1;">🎤 Repeat and microphone are set in the bottom bar while you play (phone sideways). The microphone is only on while it is On. Nothing is recorded.</p>
+            <button class="ls-done" id="en-settings-done" type="button">✓ Done</button>
+          </div>
+        </div>
+
+        <div class="ls-question"><p class="ls-qtext" id="en-question">—</p></div>
+
+        <div class="ls-stage">
+          <div id="en-fretboard-container" class="quiz-fretboard-container"></div>
+          <div class="en-mic-panel" id="en-mic-panel" style="display:none;">
+            <span id="en-mic-line"></span><span id="en-mic-verdict" class="en-mic-verdict"></span>
+          </div>
+        </div>
+
+        <div class="ls-bottom">
+          <button id="en-replay" class="ls-replay" type="button">🔁 Again</button>
+          <div class="ls-group">
+            <div class="ls-ctl">
+              <span class="ls-lbl">Repeat</span>
+              <div class="mini-toggle" id="en-t-repeat"><button class="mini-btn active" data-val="demand">On demand</button><button class="mini-btn" data-val="auto">Auto</button></div>
             </div>
-            <div class="quiz-toggle-row" id="en-row-micauto" style="display:none;">
-              <span class="quiz-toggle-label">Auto-answer</span>
-              <div class="mini-toggle" id="en-t-micauto">
-                <button class="mini-btn active" data-val="off">Off</button>
-                <button class="mini-btn" data-val="on">On</button>
+            <div class="ls-ctl" id="en-repeat-row" style="display:none;">
+              <span class="ls-lbl">Every</span>
+              <div class="stepper">
+                <button class="step-btn" id="en-rep-minus" type="button">−</button>
+                <span class="step-val" id="en-rep-value">5.0 s</span>
+                <button class="step-btn" id="en-rep-plus" type="button">+</button>
               </div>
             </div>
-            <p class="mic-note">The microphone is only on while this is On. Nothing is recorded.</p>
+            <div class="ls-ctl">
+              <span class="ls-lbl">🎤</span>
+              <div class="mini-toggle" id="en-t-mic"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
+            </div>
+            <div class="ls-ctl" id="en-row-micauto" style="display:none;">
+              <span class="ls-lbl">Auto-answer</span>
+              <div class="mini-toggle" id="en-t-micauto"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
+            </div>
           </div>
-
-          <div class="quiz-question-box">
-            <p class="quiz-question" id="en-question">—</p>
-          </div>
-          <button id="en-replay" class="btn-replay" type="button">🔁 Play tone again</button>
-          <div id="en-counter" class="quiz-counter" style="display:none;"></div>
-          <button id="en-hint" class="btn-hint" type="button">💡 Hint</button>
-          <button id="en-next" class="btn-next">Next tone ›</button>
+          <div id="en-counter" class="ls-counter" style="display:none;"></div>
+          <button id="en-hint" class="ls-hint" type="button">💡</button>
+          <button id="en-next" class="ls-next" type="button">Next ›</button>
         </div>
 
-        <div class="quiz-right en-right">
-          <div class="en-mic-panel" id="en-mic-panel" style="display:none;">
-            <div id="en-mic-line"></div>
-            <div id="en-mic-verdict" class="en-mic-verdict"></div>
-          </div>
-          <div id="en-fretboard-container" class="quiz-fretboard-container"></div>
-          <div class="en-float">
-            <span class="en-float-msg" id="en-float-msg"></span>
-            <span class="en-float-count" id="en-float-count"></span>
-            <button class="en-float-btn" id="en-focus-replay" type="button">🔁</button>
-            <button class="en-float-btn" id="en-focus-next" type="button">Next ›</button>
-            <button class="en-float-btn" id="en-focus-bar-close" type="button">☰</button>
-          </div>
-        </div>
+        <div class="ls-backdrop" id="en-backdrop"></div>
       </div>
     </div>
 
     <!-- Ear Quiz: Find the chord (landscape) -->
-    <div id="screen-earchord" class="screen">
-      <div class="quiz-layout">
-        <div class="quiz-left">
-          <div class="quiz-topbar">
-            <button class="btn-back" id="ec-back">‹ Back</button>
-            <span class="quiz-title">Ear: Find the chord</span>
+    <div id="screen-earchord" class="screen ls-screen">
+      <div class="ls-game">
+        <div class="ls-topwrap">
+          <div class="ls-top">
+            <button class="ls-back" id="ec-back" type="button">‹ Back</button>
+            <span class="ls-title">Ear: Find the chord</span>
+            <div class="ls-score">
+              <span class="score-item">✓ <b id="ec-score-correct">0</b> / <b id="ec-score-total">0</b></span>
+              <span class="score-item"><b id="ec-score-percent">–</b></span>
+              <span class="score-item score-streak" id="ec-score-streak">🔥 0 in a row</span>
+            </div>
+            <button class="ls-btn" id="ec-btn-settings" type="button">⚙ Settings <span class="ls-arrow">▼</span></button>
           </div>
-          <div class="quiz-scorebar">
-            <span class="score-item">✓ <b id="ec-score-correct">0</b> / <b id="ec-score-total">0</b></span>
-            <span class="score-item"><b id="ec-score-percent">–</b></span>
-            <span class="score-item score-streak" id="ec-score-streak">🔥 0 in a row</span>
-          </div>
-
-          <button class="settings-toggle" id="ec-btn-settings" type="button">
-            <span class="settings-toggle-main">⚙ Settings</span>
-            <span class="settings-summary" id="ec-settings-summary"></span>
-            <span class="settings-arrow">▼</span>
-          </button>
-          <div class="quiz-toggles quiz-settings" id="ec-settings">
+          <div class="ls-rotate">↻ Turn your phone sideways to start the quiz.<br/>You can set your settings here first.</div>
+          <div class="ls-settings" id="ec-settings">
+            <div class="ls-settings-head"><b>⚙ Settings</b><span id="ec-settings-summary"></span></div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Chords</span>
               <div class="mini-toggle" id="ec-t-favs"><button class="mini-btn active" data-val="all">All</button><button class="mini-btn" data-val="favs">★ Favorites</button></div>
@@ -553,18 +510,6 @@
             <div class="quiz-toggle-row stack">
               <span class="quiz-toggle-label">Root notes</span>
               <div class="root-chips" id="ec-roots"><button class="chip active" data-root="A" type="button">A</button><button class="chip active" data-root="B" type="button">B</button><button class="chip active" data-root="C" type="button">C</button><button class="chip active" data-root="D" type="button">D</button><button class="chip active" data-root="E" type="button">E</button><button class="chip active" data-root="F" type="button">F</button><button class="chip active" data-root="G" type="button">G</button></div>
-            </div>
-            <div class="quiz-toggle-row">
-              <span class="quiz-toggle-label">Repeat tone</span>
-              <div class="mini-toggle" id="ec-t-repeat"><button class="mini-btn active" data-val="demand">On demand</button><button class="mini-btn" data-val="auto">Auto</button></div>
-            </div>
-            <div class="quiz-toggle-row" id="ec-repeat-row" style="display:none;">
-              <span class="quiz-toggle-label">Every</span>
-              <div class="stepper">
-                <button class="step-btn" id="ec-rep-minus" type="button">−</button>
-                <span class="step-val" id="ec-rep-value">5.0 s</span>
-                <button class="step-btn" id="ec-rep-plus" type="button">+</button>
-              </div>
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Auto-next</span>
@@ -578,22 +523,43 @@
               <span class="quiz-toggle-label">Diagram after answer</span>
               <div class="mini-toggle" id="ec-t-diagram"><button class="mini-btn active" data-val="show">Show</button><button class="mini-btn" data-val="hide">Hide</button></div>
             </div>
+            <p class="mic-note" style="grid-column:1 / -1;">🔁 Repeat is set in the bottom bar while you play (phone sideways).</p>
+            <button class="ls-done" id="ec-settings-done" type="button">✓ Done</button>
           </div>
-
-          <div class="quiz-question-box">
-            <p class="quiz-question" id="ec-question">—</p>
-          </div>
-          <button id="ec-replay" class="btn-replay" type="button">🔁 Play chord again</button>
-          <div id="ec-answer-panel" class="quiz-answer-panel"></div>
-          <div id="ec-empty" class="cq-empty" style="display:none;"></div>
-          <button id="ec-hint" class="btn-hint" type="button">💡 Hint (root note)</button>
-          <button id="btn-ec-next" class="btn-next">Next chord ›</button>
         </div>
-        <div class="quiz-right">
+
+        <div class="ls-question">
+          <p class="ls-qtext" id="ec-question">—</p>
+          <div id="ec-empty" class="cq-empty" style="display:none;"></div>
+        </div>
+
+        <div class="ls-stage">
           <div id="ec-diagram" class="cq-diagram-container"></div>
         </div>
+
+        <div class="ls-bottom">
+          <button id="ec-replay" class="ls-replay" type="button">🔁 Again</button>
+          <div class="ls-group ls-group-fixed">
+            <div class="ls-ctl">
+              <div class="mini-toggle" id="ec-t-repeat"><button class="mini-btn active" data-val="demand">On demand</button><button class="mini-btn" data-val="auto">Auto</button></div>
+            </div>
+            <div class="ls-ctl" id="ec-repeat-row" style="display:none;">
+              <div class="stepper">
+                <button class="step-btn" id="ec-rep-minus" type="button">−</button>
+                <span class="step-val" id="ec-rep-value">5.0 s</span>
+                <button class="step-btn" id="ec-rep-plus" type="button">+</button>
+              </div>
+            </div>
+          </div>
+          <div id="ec-answer-panel" class="ls-answers"></div>
+          <button id="ec-hint" class="ls-hint" type="button">💡</button>
+          <button id="btn-ec-next" class="ls-next" type="button">Next ›</button>
+        </div>
+
+        <div class="ls-backdrop" id="ec-backdrop"></div>
       </div>
     </div>
+
 
     <!-- Metronome (portrait) -->
     <div id="screen-metronome" class="screen">

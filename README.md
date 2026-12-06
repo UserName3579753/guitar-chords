@@ -2,10 +2,34 @@
 
 A PWA (Progressive Web App) for guitar: chord library, quizzes, ear training, metronome and tuner.
 
+**Orientation:** the menu, chords, metronome and tuner are used upright (portrait). **All four quizzes are used sideways (landscape).**
+
 ## Home screen
 Chords · Fretboard Quiz · Chord Quiz · Ear Quiz: Find the note · Ear Quiz: Find the chord · Metronome · Tuner
 
 ## Features
+
+## Landscape quizzes (all four)
+All four quizzes share the same layout:
+```
+ ‹ Back  Title      ✓ 7/9 · 78 % · 🔥 3      [⚙ Settings ▼]  (🔊)     <- menu on top
+                     question line (one thin line)
+               FRETBOARD / CHORD DIAGRAM  (all the room that is left)
+ game buttons for this quiz ...                         [Next ›]      <- bottom bar
+```
+- **⚙ Settings** folds down from the top menu, over the fretboard. It is **closed** when a quiz starts. Close it with **✓ Done**, by tapping ⚙ again, by tapping outside the panel, or by turning the phone
+- A closed panel is removed completely (not just see-through), so no invisible layer can steal a tap on the fretboard. Top menu and bottom bar keep a safe margin to the iPhone notch and home bar
+- **Phone upright (portrait):** the quiz does not run. You see only the settings (full size, easy to set) and a note "Turn your phone sideways to start the quiz". Turning the phone while playing pauses the quiz (no sound, microphone off). Turning it back carries on
+- Things you change while playing are in the **bottom bar**, the rest is in ⚙ Settings
+
+| Quiz | Bottom bar | ⚙ Settings |
+|---|---|---|
+| Fretboard Quiz | note buttons (Name it), counter + 💡 Hint (Find all), Next | quiz type, strings, frets, natural/all, # / b, string names, auto-next, smart |
+| Chord Quiz | note buttons, counter, Next | chord name show/hide, # / b, all/favorites, root notes |
+| Ear: Find the note | 🔁 Again, Repeat (On demand / Auto + − time +), 🎤 (+ Auto-answer), counter, 💡, Next | find once/all, strings, frets, natural/all, # / b, auto-next, help, hear taps, show note name, string hint, smart |
+| Ear: Find the chord | 🔁 Again, Repeat (On demand / Auto + − time +), chord names (swipe sideways), 💡, Next | all/favorites, root notes, auto-next, help, diagram after answer |
+
+## Quizzes in detail
 
 ### Chords
 - Google login. Pick a root note A-G (or Favorites), then swipe through the chords
@@ -22,14 +46,13 @@ Chords · Fretboard Quiz · Chord Quiz · Ear Quiz: Find the note · Ear Quiz: F
 ### Ear Quiz: Find the note
 - The app plays a tone (frets 0-12). Find it on your guitar and tap string + fret
 - **Find once** (default) or **Find all** places (same octave)
-- Repeat the tone: 🔁 button (always visible) - **On demand** (default) or **Auto** every N seconds (steps of 0.5 s, default 5 s)
-- Settings can be folded away. The ⤢ button hides the whole left menu so the fretboard gets more room (a small bar with 🔁 / Next / ☰ stays)
+- Repeat the tone: 🔁 button in the bottom bar - **On demand** (default) or **Auto** every N seconds (steps of 0.5 s, default 5 s), set in the bottom bar
 - Switchable helpers: Help after 2 wrong, Hint, String hint, Show note name, Hear tapped notes, Smart, Auto-next
-- **🎤 Microphone (off by default):** tells you if the tone you play is too low / too high compared with the tone in the quiz, and which note you played. Optional **Auto-answer**: the app accepts the answer when you play the right tone (Find once only)
+- **🎤 Microphone (off by default, switch in the bottom bar):** tells you if the tone you play is too low / too high compared with the tone in the quiz, and which note you played (a thin label on top of the fretboard that never blocks a tap). Optional **Auto-answer**: the app accepts the answer when you play the right tone (Find once only)
 - The microphone is only on while the switch is On. It is turned off when you switch it off, press Back, or the app goes to the background. Nothing is recorded
 
 ### Ear Quiz: Find the chord
-- The app strums one of your saved chords. Tap the chord name. Same repeat options
+- The app strums one of your saved chords. Tap the chord name in the bottom bar (swipe sideways if there are many). Same repeat options in the bottom bar
 - All chords / Favorites, root notes, Help after 2 wrong, Hint (root note), diagram after the answer (can be hidden)
 
 ### Metronome
@@ -46,7 +69,8 @@ Chords · Fretboard Quiz · Chord Quiz · Ear Quiz: Find the note · Ear Quiz: F
 | File | Content |
 |---|---|
 | `index.html` | All screens |
-| `style.css` | Styling |
+| `style.css` | Styling (menu, chords, metronome, tuner, shared pieces) |
+| `landscape.css` | Styling of the four landscape quizzes (top menu, folding settings, bottom bar) |
 | `app.js` | Login, chord library, editor, home buttons |
 | `quiz.js` | Fretboard Quiz |
 | `chordquiz.js` | Chord Quiz |
@@ -55,14 +79,14 @@ Chords · Fretboard Quiz · Chord Quiz · Ear Quiz: Find the note · Ear Quiz: F
 | `metronome.js` | Metronome |
 | `tuner.js` | Tuner |
 | `pitch.js` | Microphone + pitch detection (YIN) |
-| `shared.js` | Small helpers used by the new screens |
+| `shared.js` | Small helpers: toggles, repeat timer, orientation, the folding settings panel |
 | `sw.js` | Service worker: makes the app always load the newest files (see Updating) |
 | `sound.js` | Guitar sound (real samples, synthetic as safety net) + metronome click |
 | `manifest.json` | PWA manifest |
 | `sounds/steel/` | 77+ guitar recordings (`.ogg`), see Guitar sounds below |
 | `icon.png`, `hand.jpg` | Images |
 
-All files must be uploaded together.
+All files must be uploaded together. A ready-made zip (`guitar-app-v5.7.zip`) contains them all except the sound files, `icon.png` and `hand.jpg`, which stay in your repository as they are.
 
 ## Setup (GitHub Pages)
 1. Upload all files (including `icon.png` and `hand.jpg`) to the repository root
@@ -94,7 +118,8 @@ The app has a small service worker (`sw.js`) that asks GitHub for the newest fil
 
 - Offline / very slow net: the app starts from the copy stored on the phone
 - The guitar sound files are not touched by this (they are stored separately, see `SAMPLE_CACHE` in `sound.js`)
-- `sw.js` must be uploaded together with the other files. If you add a new `.js` file to the app, also add its name to the `CORE` list at the top of `sw.js` (only needed to make the app start offline)
+- `sw.js` must be uploaded together with the other files. If you add a new `.js` or `.css` file to the app, also add its name to the `CORE` list at the top of `sw.js` (only needed to make the app start offline)
+- The manifest allows both orientations (`"orientation": "any"`). An installed iPhone app cannot be locked to landscape, so the quizzes simply wait for you to turn the phone. If the app does not turn, check that the iPhone Rotation Lock (Control Centre) is off
 - **One time only:** a phone that runs an old version without `sw.js` must first be updated manually: delete the icon, open the address in Safari, Share -> Add to Home Screen. After that the app updates itself
 
 ## Credits
