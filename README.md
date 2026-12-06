@@ -56,6 +56,7 @@ Chords · Fretboard Quiz · Chord Quiz · Ear Quiz: Find the note · Ear Quiz: F
 | `tuner.js` | Tuner |
 | `pitch.js` | Microphone + pitch detection (YIN) |
 | `shared.js` | Small helpers used by the new screens |
+| `sw.js` | Service worker: makes the app always load the newest files (see Updating) |
 | `sound.js` | Guitar sound (real samples, synthetic as safety net) + metronome click |
 | `manifest.json` | PWA manifest |
 | `sounds/steel/` | 77+ guitar recordings (`.ogg`), see Guitar sounds below |
@@ -89,7 +90,12 @@ All files must be uploaded together.
 - Sound starts after a tap (iPhone rule). If you hear nothing, check that the ring switch is not on silent
 
 ## Updating
-After uploading new files, close the app completely and open it again. If it still looks old, delete the icon from the home screen and add it again from Safari.
+The app has a small service worker (`sw.js`) that asks GitHub for the newest files every time the app opens. So after uploading new files: wait until GitHub has deployed (green check under Actions), then **close the app completely and open it again** (swipe it away, open it). The new version is there right away. The app version is shown at the bottom of the home screen: tap the (i).
+
+- Offline / very slow net: the app starts from the copy stored on the phone
+- The guitar sound files are not touched by this (they are stored separately, see `SAMPLE_CACHE` in `sound.js`)
+- `sw.js` must be uploaded together with the other files. If you add a new `.js` file to the app, also add its name to the `CORE` list at the top of `sw.js` (only needed to make the app start offline)
+- **One time only:** a phone that runs an old version without `sw.js` must first be updated manually: delete the icon, open the address in Safari, Share -> Add to Home Screen. After that the app updates itself
 
 ## Credits
 Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (https://github.com/facebookincubator/Meta-open-sound), licensed under CC0 1.0 Universal (public domain, no credit required). The same text is shown under the (i) on the home screen.

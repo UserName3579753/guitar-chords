@@ -1,4 +1,4 @@
-<!-- v5.3 - real guitar sounds (Meta Steel Guitar), sound loading status + credit note, metronome beats always shown -->
+<!-- v5.4 - service worker (sw.js): the app always loads the newest files; app version shown under the (i) -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -52,7 +52,7 @@
           <button id="sound-status" class="sound-status" type="button"></button>
           <button id="btn-credit" class="btn-credit" aria-label="Sound credits" aria-expanded="false">ⓘ</button>
         </div>
-        <p id="credit-text" class="credit-text">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.</p>
+        <p id="credit-text" class="credit-text">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.<br/>App version 5.4</p>
       </div>
     </div>
 
@@ -695,6 +695,14 @@
     <div id="toast" class="toast"></div>
 
   </div>
+  <script>
+    // Always load the newest app files (see sw.js). 'none' = the phone must always check for a new sw.js too.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).catch(function () {});
+      });
+    }
+  </script>
   <script type="module" src="app.js"></script>
 </body>
 </html>
