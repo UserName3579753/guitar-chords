@@ -1,4 +1,4 @@
-// v5.3 - real guitar sounds: automatic retry, tap the status line to see missing files; credit note on the home screen
+// v5.5 - real guitar sounds: automatic retry, tap the status line to see missing files; credit pop-over in the home top bar
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -132,12 +132,15 @@ document.getElementById('sound-status').addEventListener('click', () => {
         '\n\nCheck that they are in the folder sounds/steel/ on GitHub, with exactly these names.');
 });
 
-// Credit note: the small (i) on the home screen folds the text in and out
-document.getElementById('btn-credit').addEventListener('click', () => {
-  const t = document.getElementById('credit-text');
-  const open = t.classList.toggle('open');
-  document.getElementById('btn-credit').setAttribute('aria-expanded', open ? 'true' : 'false');
-});
+// Credit note: the (i) in the top bar of the home screen opens / closes a small pop-over (it takes no room from the menu)
+const creditBtn = document.getElementById('btn-credit');
+const creditPop = document.getElementById('credit-text');
+function setCreditOpen(open) {
+  creditPop.classList.toggle('open', open);
+  creditBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+creditBtn.addEventListener('click', e => { e.stopPropagation(); setCreditOpen(!creditPop.classList.contains('open')); });
+document.addEventListener('click', () => setCreditOpen(false));   // a tap anywhere else (also navigating) closes it
 
 // =====================
 // Home: Chords pill, then note buttons

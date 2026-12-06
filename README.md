@@ -90,7 +90,7 @@ All files must be uploaded together.
 - Sound starts after a tap (iPhone rule). If you hear nothing, check that the ring switch is not on silent
 
 ## Updating
-The app has a small service worker (`sw.js`) that asks GitHub for the newest files every time the app opens. So after uploading new files: wait until GitHub has deployed (green check under Actions), then **close the app completely and open it again** (swipe it away, open it). The new version is there right away. The app version is shown at the bottom of the home screen: tap the (i).
+The app has a small service worker (`sw.js`) that asks GitHub for the newest files every time the app opens. So after uploading new files: wait until GitHub has deployed (green check under Actions), then **close the app completely and open it again** (swipe it away, open it). The new version is there right away. The app version is shown when you tap the (i) in the top bar of the home screen.
 
 - Offline / very slow net: the app starts from the copy stored on the phone
 - The guitar sound files are not touched by this (they are stored separately, see `SAMPLE_CACHE` in `sound.js`)
@@ -98,7 +98,7 @@ The app has a small service worker (`sw.js`) that asks GitHub for the newest fil
 - **One time only:** a phone that runs an old version without `sw.js` must first be updated manually: delete the icon, open the address in Safari, Share -> Add to Home Screen. After that the app updates itself
 
 ## Credits
-Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (https://github.com/facebookincubator/Meta-open-sound), licensed under CC0 1.0 Universal (public domain, no credit required). The same text is shown under the (i) on the home screen.
+Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (https://github.com/facebookincubator/Meta-open-sound), licensed under CC0 1.0 Universal (public domain, no credit required). The same text is shown when you tap the (i) in the top bar of the home screen.
 
 ## Tech
 Vanilla HTML/CSS/JS, ES modules, Firebase Auth + Firestore, PWA manifest. No build step.

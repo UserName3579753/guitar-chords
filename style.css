@@ -1,4 +1,4 @@
-/* v5.3 - + home footer (sound loading status + credit note), metronome BPM width */
+/* v5.5 - home: credit pop-over in the top bar, floating sound status; metronome BPM width */
 :root {
   --bg: #f4f6fa;
   --bg2: #ffffff;
@@ -929,31 +929,25 @@ a.btn-link-out:active { background: var(--accent); color: white; }
 
 
 /* =========================================================
-   v5.2 additions: home footer (sound loading status + credit)
+   v5.5: home screen - credit pop-over (top bar) + floating sound status. Neither takes room from the menu.
    ========================================================= */
-.home-footer {
-  flex-shrink: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 0 20px calc(env(safe-area-inset-bottom) + 8px);
+.home-top-right { position: relative; display: flex; align-items: center; gap: 2px; }
+.credit-pop {
+  display: none;
+  position: absolute; top: calc(100% + 14px); right: -8px; z-index: 20;
+  width: 270px; padding: 12px 14px;
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: var(--shadow);
+  font-size: 12.5px; line-height: 1.45; color: var(--text-muted); text-align: left;
 }
-.home-footer-row { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; }
+.credit-pop.open { display: block; }
 .sound-status {
-  background: none; border: none; padding: 4px 0;
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 10px);
+  transform: translateX(-50%); z-index: 10;
+  max-width: 90%; white-space: nowrap;
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 5px 12px; box-shadow: 0 2px 8px rgba(31,41,55,0.12);
   font-family: inherit; font-size: 12px; color: var(--text-muted);
   opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
 }
 .sound-status.show { opacity: 1; pointer-events: auto; }
-.btn-credit {
-  background: none; border: none;
-  color: var(--text-muted); opacity: 0.7;
-  font-size: 16px; line-height: 1;
-  padding: 6px 12px; cursor: pointer;
-}
-.btn-credit:active { opacity: 1; color: var(--accent); }
-.credit-text {
-  display: none;
-  max-width: 320px; text-align: center;
-  font-size: 12px; line-height: 1.4; color: var(--text-muted);
-  padding-bottom: 4px;
-}
-.credit-text.open { display: block; }
