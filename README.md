@@ -1,73 +1,96 @@
-# Guitar Chords App
+# Guitar App
 
-A PWA (Progressive Web App) for managing guitar chord diagrams and practising the fretboard and chords.
+A PWA (Progressive Web App) for guitar: chord library, quizzes, ear training, metronome and tuner.
+
+## Home screen
+Chords · Fretboard Quiz · Chord Quiz · Ear Quiz: Find the note · Ear Quiz: Find the chord · Metronome · Tuner
 
 ## Features
 
 ### Chords
-- Google login
-- Add, view, edit, copy and delete chord diagrams
-- 6 strings, 5 frets with proper nut at top
-- Drag finger dots onto the diagram, drag across strings for a barre
-- **Undo** in the editor (up to 50 steps while you stay in the same chord)
-- **Copy** a chord to start a new one from an existing chord (saved only when you press Save)
-- **Favorites**: tap the star on a chord. The Favorites button on the home screen shows only starred chords
-- **Play**: strums the chord from low E to high e (synthetic guitar sound)
+- Google login. Pick a root note A-G (or Favorites), then swipe through the chords
+- **Edit, Copy and Delete directly on each chord**, and "+ New" at the top. Back/Save returns to the same chord
+- Undo in the editor (50 steps), Favorites (star), Play (strums the chord)
 
 ### Fretboard Quiz
-- Three types: Name it, Find it, Find all
-- Choose strings, fret range, natural/all notes, # or b
-- Score line with percentage and streak (resets when you leave the quiz)
-- Collapsible settings with a short summary
-- Help after 2 wrong answers (pulsing answer button / blue ring)
-- Hint button in Find all
-- Auto-next (off by default) and Smart questions (on by default: notes you miss come up more often)
-- Sound on/off button. The note is played when you answer correctly
+- Name it, Find it, Find all. Strings, fret range, natural/all, # or b. Score, streak, hints, Smart, sound
+- Auto-next is on by default
 
 ### Chord Quiz
-- Shows one of your chords. Tap a position in the diagram, then tap its note
-- Open strings and strings under a barre count as positions. Muted strings (X) do not
-- Choose: chord name shown/hidden, # or b, all chords or favorites only, root notes A-G
-- Same score line and sound button as the fretboard quiz
-- Works for chords in frets 1-5 (the range the editor can draw)
+- Horizontal diagram (like the fretboard). Tap a position, then its note
 
-### General
-- Light theme (white, blue and grey)
-- Cloud storage via Firebase Firestore. Favorites are saved as `favorite: true/false` on each chord
-- Works as a home screen app on iPhone
+### Ear Quiz: Find the note
+- The app plays a tone (frets 0-12). Find it on your guitar and tap string + fret
+- **Find once** (default) or **Find all** places (same octave)
+- Repeat the tone: 🔁 button (always visible) - **On demand** (default) or **Auto** every N seconds (steps of 0.5 s, default 5 s)
+- Settings can be folded away. The ⤢ button hides the whole left menu so the fretboard gets more room (a small bar with 🔁 / Next / ☰ stays)
+- Switchable helpers: Help after 2 wrong, Hint, String hint, Show note name, Hear tapped notes, Smart, Auto-next
+- **🎤 Microphone (off by default):** tells you if the tone you play is too low / too high compared with the tone in the quiz, and which note you played. Optional **Auto-answer**: the app accepts the answer when you play the right tone (Find once only)
+- The microphone is only on while the switch is On. It is turned off when you switch it off, press Back, or the app goes to the background. Nothing is recorded
+
+### Ear Quiz: Find the chord
+- The app strums one of your saved chords. Tap the chord name. Same repeat options
+- All chords / Favorites, root notes, Help after 2 wrong, Hint (root note), diagram after the answer (can be hidden)
+
+### Metronome
+- Big BPM number. Type the BPM, or use -10 / -1 / +1 / +10 (hold to repeat). Start/Stop
+- Toggle: **Accent on beat 1** (with beats per bar) and **Tap tempo**
+- BPM and settings are remembered. The screen stays awake while it runs (iOS 16.4+)
+
+### Tuner (own pill)
+- Uses the microphone only while you press Start. Any note or Guitar strings mode, cents + "too low / too high"
+- Tap a string to hear its reference tone. Adjustable reference pitch (A = 430-450 Hz)
 
 ## Files
 | File | Content |
 |---|---|
 | `index.html` | All screens |
-| `style.css` | Styling (light theme, CSS variables) |
-| `app.js` | Login, chord library, editor, favorites, copy, undo, play |
+| `style.css` | Styling |
+| `app.js` | Login, chord library, editor, home buttons |
 | `quiz.js` | Fretboard Quiz |
 | `chordquiz.js` | Chord Quiz |
-| `sound.js` | Synthetic guitar sound. Can be replaced with real recordings later without touching other files |
+| `earnote.js` | Ear Quiz: Find the note (incl. microphone helper) |
+| `earchord.js` | Ear Quiz: Find the chord |
+| `metronome.js` | Metronome |
+| `tuner.js` | Tuner |
+| `pitch.js` | Microphone + pitch detection (YIN) |
+| `shared.js` | Small helpers used by the new screens |
+| `sound.js` | Guitar sound (real samples, synthetic as safety net) + metronome click |
 | `manifest.json` | PWA manifest |
-| `icon.png` | App icon |
-| `hand.jpg` | Hand diagram |
+| `sounds/steel/` | 77+ guitar recordings (`.ogg`), see Guitar sounds below |
+| `icon.png`, `hand.jpg` | Images |
 
-All files must be uploaded together. The app does not work if `quiz.js`, `chordquiz.js` or `sound.js` is missing.
+All files must be uploaded together.
 
 ## Setup (GitHub Pages)
-
 1. Upload all files (including `icon.png` and `hand.jpg`) to the repository root
-2. In GitHub: Settings -> Pages -> Deploy from a branch -> `main` / `/ (root)`
-3. In Firebase Console: Authentication -> Settings -> Authorized domains -> add `username3579753.github.io`
+2. GitHub: Settings -> Pages -> Deploy from a branch -> `main` / `/ (root)`
+3. Firebase Console: Authentication -> Settings -> Authorized domains -> add `username3579753.github.io`
 4. Open `https://username3579753.github.io/guitar-chords/` in Safari on iPhone
 5. Tap Share -> "Add to Home Screen"
 
+## Microphone on iPhone
+- The first time, iPhone asks for permission to use the microphone. Tap Allow
+- If you pressed "Don't allow": Settings -> Safari -> Microphone (or the app's own entry) -> Allow
+- While the microphone is on, iOS can lower the volume a little. This is an iPhone rule
+- Works best in a quiet room, one string at a time. Chords cannot be detected reliably
+
+## Guitar sounds
+- Every note (each string, frets 0-12) plays a real recording of a steel-string guitar, from the folder `sounds/steel/` (medium velocity, files named `INSGuitarSteel_String<String>_Vel02_<Note>_01.ogg`)
+- The files (about 6 MB) are downloaded in the background the first time the app opens (a small "Loading guitar sounds" line shows on the home screen) and are stored on the phone, so later the app works offline
+- If a sound is not ready yet or a file is missing, the app plays the old synthetic guitar tone instead. The app is never silent
+- B2 on the low E string was not recorded: the A#2 recording is played one semitone higher (same as Meta's own sample map)
+- OGG needs iOS 18.4 or newer. On older iOS the synthetic guitar is used
+- To force a fresh download of the sounds, change `SAMPLE_CACHE` (e.g. `guitar-steel-v2`) at the top of the sample section in `sound.js`
+
 ## Sound on iPhone
-- Sound is generated in the app, so no sound files are downloaded
-- Sound only starts after a tap (an iPhone rule)
-- If you hear nothing, check that the ring switch is not on silent
+- Sound starts after a tap (iPhone rule). If you hear nothing, check that the ring switch is not on silent
 
 ## Updating
-After uploading new files, close the app completely (swipe it away in the app switcher) and open it again. If it still looks old, delete the icon from the home screen and add it again from Safari.
+After uploading new files, close the app completely and open it again. If it still looks old, delete the icon from the home screen and add it again from Safari.
+
+## Credits
+Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (https://github.com/facebookincubator/Meta-open-sound), licensed under CC0 1.0 Universal (public domain, no credit required). The same text is shown under the (i) on the home screen.
 
 ## Tech
-- Vanilla HTML/CSS/JS (no build step needed). JavaScript is split into ES modules
-- Firebase Auth + Firestore
-- PWA with manifest
+Vanilla HTML/CSS/JS, ES modules, Firebase Auth + Firestore, PWA manifest. No build step.

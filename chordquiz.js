@@ -1,4 +1,4 @@
-// chordquiz.js v1.0 - Chord Quiz (free choice: tap a position, then tap its note)
+// chordquiz.js v1.1 - Chord Quiz (horizontal diagram) (free choice: tap a position, then tap its note)
 // ---------------------------------------------------------------------------
 // Uses the chords you have saved. A chord is shown as a diagram. Every string
 // that sounds (fretted notes, barres and open strings) is a "position".
@@ -125,7 +125,7 @@ function nextChord() {
     S.chord = null; S.positions = [];
     empty.style.display = 'block';
     empty.textContent = S.chords.length === 0
-      ? 'You have no chords yet. Add some in Edit mode first.'
+      ? 'You have no chords yet. Add some under Chords first.'
       : (S.favsOnly
           ? 'No favorite chords match these settings. Tap the star on a chord, or change Settings.'
           : 'No chords match these settings. Open Settings and select more root notes.');
@@ -206,9 +206,12 @@ function onNote(note) {
 // =====================
 // Chord diagram (SVG) with tappable positions
 // =====================
-const D = { STRINGS: 6, FRETS: 5, CW: 44, CH: 56, PL: 34, PT: 46, PR: 20, PB: 14 };
-D.W = D.PL + D.CW * (D.STRINGS - 1) + D.PR;
-D.H = D.PT + D.CH * D.FRETS + D.PB;
+// Horizontal layout like the Fretboard Quiz: nut on the left, high e at the top.
+// Open strings and X marks sit to the left of the nut.
+const D = { STRINGS: 6, FRETS: 5, CW: 70, CH: 40, PL: 74, PT: 26, PR: 16, PB: 30 };
+D.W = D.PL + D.CW * D.FRETS + D.PR;
+D.H = D.PT + D.CH * (D.STRINGS - 1) + D.PB;
+const STRING_LABELS = ['E','A','D','G','B','e'];   // index 0 = low E ... 5 = high e
 
 function renderDiagram() {
   const box = $('cq-diagram');
@@ -217,40 +220,49 @@ function renderDiagram() {
   const strings = S.chord.strings || ['o','o','o','o','o','o'];
   const dots    = S.chord.dots    || [];
   const barres  = S.chord.barres  || [];
-  const cx = s => PL + s * CW;
-  const cy = f => PT + (f - 0.5) * CH;
-  const r  = CH * 0.34;
+  const px = f => PL + (f - 0.5) * CW;            // x of a fretted note
+  const py = s => PT + (STRINGS - 1 - s) * CH;    // y of a string (low E at the bottom)
+  const OPEN_X = PL - 26;                         // x of open-string markers and X
+  const r  = CH * 0.36;
+  const top = PT - 14, bottom = PT + CH * (STRINGS - 1) + 14;
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;">`;
-  // nut, frets, strings
-  svg += `<rect x="${PL}" y="${PT}" width="${CW * (STRINGS - 1)}" height="5" fill="#374151" rx="2"/>`;
-  svg += `<rect x="${PL}" y="${PT + 7}" width="${CW * (STRINGS - 1)}" height="2" fill="#374151" rx="1"/>`;
+  svg += `<rect width="${W}" height="${H}" fill="#eef2f8" rx="8"/>`;
+  // frets (vertical) and nut
   for (let f = 1; f <= FRETS; f++) {
-    svg += `<line x1="${PL}" y1="${PT + f * CH}" x2="${PL + CW * (STRINGS - 1)}" y2="${PT + f * CH}" stroke="#9aa5b8" stroke-width="1.5"/>`;
+    svg += `<line x1="${PL + f * CW}" y1="${PT}" x2="${PL + f * CW}" y2="${PT + CH * 5}" stroke="#9aa5b8" stroke-width="1.5"/>`;
   }
+  svg += `<rect x="${PL - 4}" y="${PT - 2}" width="5" height="${CH * 5 + 4}" fill="#374151" rx="2"/>`;
+  // strings (horizontal)
   for (let s = 0; s < STRINGS; s++) {
-    svg += `<line x1="${cx(s)}" y1="${PT}" x2="${cx(s)}" y2="${PT + CH * FRETS}" stroke="#9a7b3c" stroke-width="1.5"/>`;
+    svg += `<line x1="${PL}" y1="${py(s)}" x2="${PL + CW * FRETS}" y2="${py(s)}" stroke="#9a7b3c" stroke-width="${0.8 + (5 - s) * 0.4}"/>`;
   }
-  // X for muted strings (open strings are marked by the position markers below)
+  // fret numbers
+  for (let f = 1; f <= FRETS; f++) {
+    svg += `<text x="${px(f)}" y="${PT + CH * 5 + 22}" text-anchor="middle" fill="#6b7280" font-size="12" font-family="Oswald">${f}</text>`;
+  }
+  // string names and X for muted strings
   strings.forEach((v, s) => {
-    if (String(v).toLowerCase() === 'x') {
-      svg += `<text x="${cx(s)}" y="${PT - 14}" text-anchor="middle" fill="#e53935" font-size="16" font-weight="700" font-family="Oswald">X</text>`;
+    const muted = String(v).toLowerCase() === 'x';
+    svg += `<text x="12" y="${py(s) + 4}" text-anchor="middle" fill="#6b7280" font-size="12" font-weight="700" font-family="Oswald" opacity="${muted ? 0.35 : 1}">${STRING_LABELS[s]}</text>`;
+    if (muted) {
+      svg += `<text x="${OPEN_X}" y="${py(s) + 6}" text-anchor="middle" fill="#e53935" font-size="18" font-weight="700" font-family="Oswald">X</text>`;
     }
   });
   // fingering (barres first, then dots)
   barres.forEach(b => {
-    const x1 = cx(b.fromString), x2 = cx(b.toString), y = cy(b.fret);
-    svg += `<rect x="${x1 - r}" y="${y - r}" width="${(x2 - x1) + r * 2}" height="${r * 2}" rx="${r}" fill="${FINGER_COLORS[b.finger] || '#888'}"/>`;
+    const y1 = py(b.toString), y2 = py(b.fromString), x = px(b.fret);
+    svg += `<rect x="${x - r}" y="${y1 - r}" width="${r * 2}" height="${(y2 - y1) + r * 2}" rx="${r}" fill="${FINGER_COLORS[b.finger] || '#888'}"/>`;
   });
   dots.forEach(d => {
-    svg += `<circle cx="${cx(d.string)}" cy="${cy(d.fret)}" r="${r}" fill="${FINGER_COLORS[d.finger] || '#888'}"/>`;
+    svg += `<circle cx="${px(d.fret)}" cy="${py(d.string)}" r="${r}" fill="${FINGER_COLORS[d.finger] || '#888'}"/>`;
   });
 
-  // Position markers: fretted -> on the dot, open -> above the nut
+  // Position markers: fretted -> on the dot, open -> left of the nut
   S.positions.forEach(p => {
-    const x = cx(p.string);
-    const y = p.fret === 0 ? PT - 18 : cy(p.fret);
-    const rr = p.fret === 0 ? 12 : r - 3;
+    const x = p.fret === 0 ? OPEN_X : px(p.fret);
+    const y = py(p.string);
+    const rr = p.fret === 0 ? 13 : r - 3;
     let cls = 'cq-pos';
     if (S.done.has(p.string)) cls += ' correct';
     else if (S.flash === p.string) cls += ' wrong';
@@ -259,8 +271,9 @@ function renderDiagram() {
     svg += `<g class="${cls}" data-s="${p.string}">`;
     svg += `<circle class="cq-pos-bg" cx="${x}" cy="${y}" r="${rr}"/>`;
     if (label) svg += `<text class="cq-pos-label" x="${x}" y="${y + 5}">${label}</text>`;
-    // large invisible touch area for the whole string
-    svg += `<rect x="${x - CW / 2}" y="${p.fret === 0 ? PT - 34 : y - CH / 2}" width="${CW}" height="${p.fret === 0 ? 34 : CH}" fill="transparent"/>`;
+    // large invisible touch area
+    if (p.fret === 0) svg += `<rect x="${PL - 54}" y="${y - CH / 2}" width="54" height="${CH}" fill="transparent"/>`;
+    else svg += `<rect x="${x - CW / 2}" y="${y - CH / 2}" width="${CW}" height="${CH}" fill="transparent"/>`;
     svg += `</g>`;
   });
   svg += '</svg>';

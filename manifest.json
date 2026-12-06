@@ -1,7 +1,7 @@
 {
-  "name": "Guitar Chords",
-  "short_name": "Chords",
-  "description": "Your personal guitar chord library",
+  "name": "Guitar",
+  "short_name": "Guitar",
+  "description": "Chords, quizzes, ear training, metronome and tuner",
   "start_url": "/guitar-chords/",
   "scope": "/guitar-chords/",
   "display": "standalone",

@@ -1,4 +1,4 @@
-// v3.0 - quiz moved to quiz.js / chordquiz.js; favorites, copy, undo, play
+// v5.2 - + real guitar sounds (background loading + status), credit note on the home screen
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
@@ -6,7 +6,12 @@ import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, q
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { enterQuiz } from './quiz.js';
 import { enterChordQuiz, computePositions } from './chordquiz.js';
-import { playChord, stopAll } from './sound.js';
+import { playChord, stopAll, startSamplePreload } from './sound.js';
+import { enterEarNote } from './earnote.js';
+import { enterEarChord } from './earchord.js';
+import { enterMetronome } from './metronome.js';
+import { enterTuner } from './tuner.js';
+import { stopMic } from './pitch.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyBU2IUXo1n2wq-pAjvGJew-MA1FnrzuK6Y",
@@ -30,7 +35,7 @@ const FINGER_COLORS = {
 };
 
 // View diagram — tall cells
-const V = { STRINGS:6, FRETS:5, CW:44, CH:72, PL:28, PT:36, PR:14, PB:10 };
+const V = { STRINGS:6, FRETS:5, CW:44, CH:64, PL:28, PT:36, PR:14, PB:10 };
 V.W = V.PL + V.CW*(V.STRINGS-1) + V.PR;
 V.H = V.PT + V.CH*V.FRETS + V.PB;
 
@@ -46,7 +51,6 @@ let currentUser  = null;
 let currentNote  = null;
 let allChords    = [];
 let chordsLoaded = false;
-let appMode      = 'view';
 let editingChord = null;
 
 // Editor state
@@ -63,6 +67,7 @@ let undoStack      = [];   // snapshots for the Undo button
 // =====================
 window.showScreen = function(name) {
   stopAll();
+  if (name !== 'earnote' && name !== 'tuner') stopMic(true);   // safety: the microphone is never left on
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById('screen-' + name).classList.add('active');
 };
@@ -84,32 +89,59 @@ document.getElementById('btn-logout').addEventListener('click', async () => {
 
 onAuthStateChanged(auth, user => {
   currentUser = user;
-  if (user) showScreen('home');
+  if (user) { showScreen('home'); loadGuitarSounds(); }
   else showScreen('login');
 });
 
 // =====================
-// Home: mode toggle
+// Real guitar sounds: download in the background, small status line on the home screen
+// (the synthetic guitar is played for any note that is not ready yet, so nothing is ever silent)
 // =====================
-document.querySelectorAll('.mode-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    appMode = btn.dataset.mode;
-    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('mode-hint').textContent =
-      appMode === 'view' ? 'Select a note to view chords' : 'Select a note to manage chords';
+let soundsStarted = false;
+function loadGuitarSounds() {
+  if (soundsStarted) return;
+  soundsStarted = true;
+  const el = document.getElementById('sound-status');
+  let showTimer = null;
+  startSamplePreload(p => {
+    if (!el) return;
+    if (!p.finished) {
+      el.textContent = 'Loading guitar sounds ' + p.done + '/' + p.total;
+      // only show the line if loading takes a moment (no flicker when the sounds are already stored on the phone)
+      if (!showTimer) showTimer = setTimeout(() => el.classList.add('show'), 500);
+    } else {
+      clearTimeout(showTimer);
+      if (p.failed > 0) {
+        el.textContent = 'Guitar sounds: ' + (p.total - p.failed) + '/' + p.total + ' loaded (rest is synthetic)';
+        el.classList.add('show');
+        soundsStarted = false;          // try again the next time the app opens or the user logs in again
+      } else {
+        el.classList.remove('show');
+      }
+    }
   });
+}
+
+// Credit note: the small (i) on the home screen folds the text in and out
+document.getElementById('btn-credit').addEventListener('click', () => {
+  const t = document.getElementById('credit-text');
+  const open = t.classList.toggle('open');
+  document.getElementById('btn-credit').setAttribute('aria-expanded', open ? 'true' : 'false');
 });
 
 // =====================
-// Home: note buttons
+// Home: Chords pill, then note buttons
 // =====================
+document.getElementById('btn-chords').addEventListener('click', () => showScreen('chordnotes'));
+
 document.querySelectorAll('.note-btn').forEach(btn => {
   btn.addEventListener('click', async () => {
-    currentNote = btn.dataset.note;
-    await ensureChordsLoaded();
-    if (appMode === 'view') showViewScreen(currentNote);
-    else showManageScreen(currentNote);
+    try {
+      await ensureChordsLoaded();
+      showViewScreen({ note: btn.dataset.note });
+    } catch (e) {
+      alert('Could not load your chords: ' + e.message);
+    }
   });
 });
 
@@ -127,11 +159,24 @@ document.getElementById('btn-chordquiz').addEventListener('click', async () => {
   }
 });
 
+// New pills
+document.getElementById('btn-earnote').addEventListener('click', () => enterEarNote());
+document.getElementById('btn-metronome').addEventListener('click', () => enterMetronome());
+document.getElementById('btn-tuner').addEventListener('click', () => enterTuner());
+document.getElementById('btn-earchord').addEventListener('click', async () => {
+  try {
+    await ensureChordsLoaded();
+    enterEarChord(allChords);
+  } catch (e) {
+    alert('Could not load your chords: ' + e.message);
+  }
+});
+
 // Favorites button
 document.getElementById('btn-favorites').addEventListener('click', async () => {
   try {
     await ensureChordsLoaded();
-    showViewScreen(null, true);
+    showViewScreen({ favoritesOnly: true });
   } catch (e) {
     alert('Could not load your chords: ' + e.message);
   }
@@ -221,15 +266,25 @@ function makePlayBtn(chord) {
 }
 
 // =====================
-// View screen
+// View screen (with Edit / Copy / Delete directly on each chord)
 // =====================
-// scrollToNote: which root note to scroll to. favoritesOnly: show only starred chords.
-function showViewScreen(scrollToNote, favoritesOnly = false) {
-  const list     = favoritesOnly ? allChords.filter(c => c.favorite === true) : allChords;
+// viewCtx remembers what the view shows, so we can come back to the same chord
+let viewCtx = { note: null, favoritesOnly: false, focusId: null };
+
+function viewList(ctx) {
+  return ctx.favoritesOnly ? allChords.filter(c => c.favorite === true) : allChords;
+}
+
+// ctx: { note, favoritesOnly, focusId, focusIndex }
+function showViewScreen(ctx) {
+  viewCtx = { note: ctx.note || null, favoritesOnly: !!ctx.favoritesOnly, focusId: null };
+  if (viewCtx.note) currentNote = viewCtx.note;
+  const favoritesOnly = viewCtx.favoritesOnly;
+  const list     = viewList(viewCtx);
   const titleEl  = document.getElementById('chord-list-title');
   const carousel = document.getElementById('chord-carousel');
   const dotsEl   = document.getElementById('scroll-dots');
-  titleEl.textContent = favoritesOnly ? '⭐ Favorites' : scrollToNote;
+  titleEl.textContent = favoritesOnly ? '⭐ Favorites' : (viewCtx.note || 'Chords');
   carousel.innerHTML = '';
   carousel.onscroll  = null;
   carousel.scrollLeft = 0;
@@ -241,7 +296,7 @@ function showViewScreen(scrollToNote, favoritesOnly = false) {
            <p>No favorites yet.<br/>Tap the ☆ on a chord to add it here.</p>
          </div></div>`
       : `<div class="chord-card"><div class="empty-state">
-           <p>No chords yet.<br/>Switch to Edit mode to add some!</p>
+           <p>No chords yet.<br/>Tap "+ New" to add one!</p>
          </div></div>`;
     showScreen('chords');
     return;
@@ -256,68 +311,54 @@ function showViewScreen(scrollToNote, favoritesOnly = false) {
     head.appendChild(makePlayBtn(chord));
     card.appendChild(head);
     card.insertAdjacentHTML('beforeend', buildDiagramSVG(chord, V));
+
+    const acts  = makeEl('div', 'chord-card-actions');
+    const bEdit = makeEl('button', 'btn-edit-chord',   '✏️ Edit');
+    const bCopy = makeEl('button', 'btn-copy-chord',   '⧉ Copy');
+    const bDel  = makeEl('button', 'btn-delete-chord', '🗑 Delete');
+    bEdit.addEventListener('click', () => openEditor(chord));
+    bCopy.addEventListener('click', () => openEditor(chord, true));   // opens as a NEW chord
+    bDel.addEventListener('click',  () => deleteChord(chord));
+    acts.append(bEdit, bCopy, bDel);
+    card.appendChild(acts);
+
     carousel.appendChild(card);
   });
 
   list.forEach((_, i) => {
-    const d = makeEl('div', 'scroll-dot' + (i === 0 ? ' active' : ''));
-    dotsEl.appendChild(d);
+    dotsEl.appendChild(makeEl('div', 'scroll-dot' + (i === 0 ? ' active' : '')));
   });
 
-  carousel.onscroll = () => {
-    const idx = Math.round(carousel.scrollLeft / carousel.clientWidth);
+  // Which chord to show first
+  let target = 0;
+  if (ctx.focusId) {
+    const i = list.findIndex(c => c.id === ctx.focusId);
+    if (i >= 0) target = i;
+  } else if (typeof ctx.focusIndex === 'number') {
+    target = Math.max(0, Math.min(ctx.focusIndex, list.length - 1));
+  } else if (!favoritesOnly && viewCtx.note) {
+    const i = list.findIndex(c => c.note === viewCtx.note);
+    if (i >= 0) target = i;
+  }
+
+  const setCurrent = idx => {
+    const c = list[idx];
+    if (!c) return;
+    viewCtx.focusId = c.id;
+    currentNote = c.note;
+    if (!favoritesOnly) titleEl.textContent = c.note;
     document.querySelectorAll('.scroll-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
-    if (!favoritesOnly && list[idx]) titleEl.textContent = list[idx].note;
+  };
+  setCurrent(target);
+
+  carousel.onscroll = () => {
+    setCurrent(Math.round(carousel.scrollLeft / carousel.clientWidth));
   };
 
   showScreen('chords');
-
-  const targetIdx = favoritesOnly ? -1 : list.findIndex(c => c.note === scrollToNote);
-  if (targetIdx > 0) {
-    requestAnimationFrame(() => {
-      carousel.scrollLeft = targetIdx * carousel.clientWidth;
-      document.querySelectorAll('.scroll-dot').forEach((d, i) => d.classList.toggle('active', i === targetIdx));
-    });
+  if (target > 0) {
+    requestAnimationFrame(() => { carousel.scrollLeft = target * carousel.clientWidth; });
   }
-}
-
-// =====================
-// Manage screen
-// =====================
-function showManageScreen(note) {
-  document.getElementById('manage-title').textContent = note;
-  const list = document.getElementById('manage-list');
-  list.innerHTML = '';
-  const noteChords = allChords.filter(c => c.note === note);
-
-  if (noteChords.length === 0) {
-    list.innerHTML = `<div class="manage-empty">No chords for ${note} yet.<br/>Tap "+ New" to add one.</div>`;
-  } else {
-    noteChords.forEach(chord => {
-      const item = makeEl('div', 'manage-item');
-
-      const main = makeEl('div', 'manage-item-main');
-      main.appendChild(makeStar(chord));
-      const txt = makeEl('div');
-      txt.appendChild(makeEl('div', 'manage-item-name', chord.name));
-      txt.appendChild(makeEl('div', 'manage-item-note', chord.note));
-      main.appendChild(txt);
-      item.appendChild(main);
-
-      const actions = makeEl('div', 'manage-item-actions');
-      const bEdit = makeEl('button', 'btn-edit-chord', '✏️ Edit');
-      const bCopy = makeEl('button', 'btn-copy-chord', '⧉ Copy');
-      const bDel  = makeEl('button', 'btn-delete-chord', '🗑 Delete');
-      bEdit.addEventListener('click', () => openEditor(chord));
-      bCopy.addEventListener('click', () => openEditor(chord, true));   // opens as a NEW chord
-      bDel.addEventListener('click',  () => deleteChord(chord));
-      actions.append(bEdit, bCopy, bDel);
-      item.appendChild(actions);
-
-      list.appendChild(item);
-    });
-  }
-  showScreen('manage');
 }
 
 document.getElementById('btn-add-new').addEventListener('click', () => openEditor(null));
@@ -327,9 +368,15 @@ document.getElementById('btn-add-new').addEventListener('click', () => openEdito
 // =====================
 async function deleteChord(chord) {
   if (!confirm(`Delete "${chord.name}"?`)) return;
-  await deleteDoc(doc(db, 'chords', chord.id));
-  await ensureChordsLoaded(true);
-  showManageScreen(currentNote);
+  const idx = viewList(viewCtx).findIndex(c => c.id === chord.id);
+  try {
+    await deleteDoc(doc(db, 'chords', chord.id));
+    await ensureChordsLoaded(true);
+  } catch (e) {
+    toast('Could not delete. Check your connection.');
+    return;
+  }
+  showViewScreen({ note: viewCtx.note, favoritesOnly: viewCtx.favoritesOnly, focusIndex: idx });
 }
 
 // =====================
@@ -337,6 +384,7 @@ async function deleteChord(chord) {
 // =====================
 window.openEditor = function(chord, asCopy = false) {
   editingChord   = asCopy ? null : chord;   // a copy is saved as a NEW chord
+  if (chord) viewCtx.focusId = chord.id;     // Back returns to this chord
   selectedFinger = null;
   undoStack      = [];
 
@@ -356,7 +404,8 @@ window.openEditor = function(chord, asCopy = false) {
     editorBarres  = [];
   }
 
-  document.getElementById('btn-edit-back').onclick = () => showManageScreen(currentNote);
+  document.getElementById('btn-edit-back').onclick = () =>
+    showViewScreen({ note: viewCtx.note, favoritesOnly: viewCtx.favoritesOnly, focusId: viewCtx.focusId });
   renderEditor();
   showScreen('edit');
 };
@@ -605,12 +654,22 @@ document.getElementById('btn-save-chord').addEventListener('click', async () => 
 
   const data = { uid: currentUser.uid, note, name, strings: editorStrings, dots: editorDots, barres: editorBarres };
 
-  if (editingChord) await updateDoc(doc(db, 'chords', editingChord.id), data);
-  else await addDoc(collection(db, 'chords'), data);
-
-  currentNote = note;
-  await ensureChordsLoaded(true);
-  showManageScreen(note);
+  const saveBtn = document.getElementById('btn-save-chord');
+  saveBtn.disabled = true;
+  try {
+    let id;
+    if (editingChord) { await updateDoc(doc(db, 'chords', editingChord.id), data); id = editingChord.id; }
+    else { const ref = await addDoc(collection(db, 'chords'), data); id = ref.id; }
+    await ensureChordsLoaded(true);
+    currentNote = note;
+    // stay in Favorites only if we edited a chord that is a favorite
+    const keepFav = viewCtx.favoritesOnly && !!editingChord && editingChord.favorite === true;
+    showViewScreen({ note, favoritesOnly: keepFav, focusId: id });
+  } catch (e) {
+    toast('Could not save. Check your connection.');
+  } finally {
+    saveBtn.disabled = false;
+  }
 });
 
 // =====================

@@ -1,4 +1,4 @@
-/* v3.0 - favorites, copy, undo, quiz score/settings, chord quiz, sound button */
+/* v5.2 - + home footer (sound loading status + credit note) */
 :root {
   --bg: #f4f6fa;
   --bg2: #ffffff;
@@ -722,3 +722,237 @@ html, body {
   fill: var(--red); stroke: var(--red); stroke-dasharray: none;
   animation: wrongFlash 0.5s ease;
 }
+
+
+/* =========================================================
+   v4.0 additions
+   ========================================================= */
+
+/* Home: pills under each other, full width */
+.home-pills { justify-content: flex-start; gap: 14px; padding-top: 28px; }
+.home-pills .btn-quiz-home { padding: 22px 10px; font-size: 20px; }
+
+/* Edit / Copy / Delete directly under each chord in the view */
+.chord-card-actions {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 8px; margin-top: 10px;
+}
+.chord-card-actions .btn-edit-chord,
+.chord-card-actions .btn-copy-chord,
+.chord-card-actions .btn-delete-chord { padding: 9px 14px; font-size: 14px; }
+
+
+/* =========================================================
+   v5.0 additions: ear quizzes, metronome, tuner
+   ========================================================= */
+#screen-earnote, #screen-earchord { flex-direction: row; }
+
+.home-pills { overflow-y: auto; }
+.home-pills .btn-quiz-home { flex-shrink: 0; }
+
+/* ---------- stepper (− value +) ---------- */
+.stepper { display: flex; align-items: center; gap: 6px; }
+.step-btn {
+  width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--card);
+  color: var(--accent); font-size: 20px; font-weight: 700; line-height: 1;
+  cursor: pointer; font-family: 'Source Sans 3', sans-serif;
+}
+.step-btn:active { background: var(--bg3); }
+.step-val {
+  min-width: 56px; text-align: center;
+  font-family: 'Oswald', sans-serif; font-size: 16px; font-weight: 600; color: var(--text);
+}
+.step-val.wide { min-width: 96px; }
+
+/* ---------- replay button (always easy to reach) ---------- */
+.btn-replay {
+  width: calc(100% - 24px); margin: 0 12px 8px;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: 12px;
+  padding: 16px 10px; font-size: 18px; font-weight: 700;
+  cursor: pointer; font-family: 'Source Sans 3', sans-serif;
+  box-shadow: 0 3px 10px rgba(25,118,210,0.3); flex-shrink: 0;
+}
+.btn-replay:active { background: var(--accent-dark); transform: scale(0.98); }
+.btn-replay:disabled { background: var(--border); color: var(--text-muted); box-shadow: none; cursor: not-allowed; }
+
+.mic-note { font-size: 11px; color: var(--text-muted); text-align: center; line-height: 1.35; }
+.quiz-question { white-space: pre-line; }
+
+/* ---------- ear quiz: right panel ---------- */
+.en-right { position: relative; flex-direction: column; gap: 6px; }
+.en-right .quiz-fretboard-container { flex: 1; min-height: 0; }
+
+.en-mic-panel {
+  width: 100%; flex-shrink: 0;
+  background: var(--card); border: 2px solid var(--border);
+  border-radius: 12px; padding: 7px 12px; text-align: center;
+  font-family: 'Oswald', sans-serif; font-size: 15px; color: var(--text);
+  transition: background 0.15s, border-color 0.15s;
+}
+.en-mic-verdict { font-size: 19px; font-weight: 700; min-height: 24px; }
+.en-mic-panel.ok   { background: #e8f5e9; border-color: var(--green); color: #2e7d32; }
+.en-mic-panel.near { background: #fff8e1; border-color: var(--yellow); color: #8d6e00; }
+.en-mic-panel.far  { background: #fdecea; border-color: var(--red); color: #c62828; }
+
+/* Focus mode: the left menu is hidden => more room for the fretboard */
+.en-float { display: none; }
+.quiz-layout.focus .quiz-left { display: none; }
+.quiz-layout.focus .en-float {
+  display: flex; align-items: center; gap: 6px; flex-shrink: 0; width: 100%;
+  padding: 2px 0;
+}
+.en-float-msg {
+  flex: 1; min-width: 0; font-family: 'Oswald', sans-serif; font-size: 14px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.en-float-count { font-family: 'Oswald', sans-serif; font-size: 14px; font-weight: 700; color: var(--accent); }
+.en-float-btn {
+  background: var(--accent); color: #fff; border: none; border-radius: 10px;
+  padding: 9px 14px; font-size: 15px; font-weight: 700; cursor: pointer;
+  font-family: 'Source Sans 3', sans-serif; flex-shrink: 0;
+}
+.en-float-btn:active { background: var(--accent-dark); }
+.en-float-btn:disabled { background: var(--border); color: var(--text-muted); }
+#en-focus-bar-close { background: var(--card); color: var(--accent); border: 1px solid var(--border); }
+
+/* Ear chord: "listening" placeholder */
+.ec-listen {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  font-family: 'Oswald', sans-serif; font-size: 34px; font-weight: 700; color: var(--accent);
+}
+.ec-listen-icon { font-size: 64px; }
+
+/* ---------- metronome ---------- */
+.met-content, .tuner-content {
+  flex: 1; overflow-y: auto; min-height: 0;
+  padding: 14px 20px max(24px, calc(env(safe-area-inset-bottom) + 12px));
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+.met-display { text-align: center; padding-top: 4px; }
+.met-bpm {
+  width: 100%; max-width: 280px;
+  font-family: 'Oswald', sans-serif; font-size: 120px; font-weight: 700; line-height: 1;
+  text-align: center; color: var(--text);
+  background: transparent; border: none; border-bottom: 3px solid var(--border);
+  outline: none; -webkit-appearance: none; appearance: none; -moz-appearance: textfield;
+  padding: 0 0 4px; border-radius: 0;
+}
+.met-bpm::-webkit-outer-spin-button, .met-bpm::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.met-bpm:focus { border-bottom-color: var(--accent); }
+.met-unit { font-family: 'Oswald', sans-serif; font-size: 18px; letter-spacing: 3px; color: var(--text-muted); margin-top: 4px; }
+.met-tempo-name { font-size: 15px; color: var(--accent); font-weight: 600; min-height: 20px; }
+
+.met-beats { display: flex; gap: 10px; justify-content: center; min-height: 22px; flex-wrap: wrap; }
+.met-dot { width: 20px; height: 20px; border-radius: 50%; background: var(--border); transition: background 0.05s, transform 0.05s; }
+.met-dot.first { border: 2px solid var(--accent); }
+.met-dot.on { background: var(--accent); transform: scale(1.3); }
+.met-dot.first.on { background: var(--red); border-color: var(--red); }
+
+.met-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; max-width: 380px; }
+.met-step {
+  background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+  padding: 18px 0; font-family: 'Oswald', sans-serif; font-size: 24px; font-weight: 600;
+  color: var(--accent); cursor: pointer; user-select: none; -webkit-user-select: none;
+  touch-action: manipulation; box-shadow: 0 2px 8px rgba(31,41,55,0.08);
+}
+.met-step:active { background: var(--bg3); transform: scale(0.97); }
+
+.met-start {
+  width: 100%; max-width: 380px;
+  background: var(--accent); color: #fff; border: none; border-radius: 16px;
+  padding: 20px; font-size: 24px; font-weight: 700; cursor: pointer;
+  font-family: 'Oswald', sans-serif; letter-spacing: 1px;
+  box-shadow: 0 4px 14px rgba(25,118,210,0.35);
+}
+.met-start:active { background: var(--accent-dark); }
+.met-start.running { background: var(--red); box-shadow: 0 4px 14px rgba(229,57,53,0.35); }
+
+.met-tap {
+  width: 100%; max-width: 380px;
+  background: var(--bg3); color: var(--accent-dark);
+  border: 2px solid var(--accent); border-radius: 14px; padding: 16px;
+  font-size: 18px; font-weight: 700; cursor: pointer; font-family: 'Oswald', sans-serif;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.met-tap.hit, .met-tap:active { background: var(--accent); color: #fff; }
+
+.met-settings {
+  width: 100%; max-width: 380px;
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 12px; display: flex; flex-direction: column; gap: 10px;
+}
+
+/* ---------- tuner ---------- */
+.tuner-display { width: 100%; max-width: 380px; text-align: center; }
+.tuner-note { font-family: 'Oswald', sans-serif; font-size: 96px; font-weight: 700; line-height: 1; color: var(--text); }
+.tuner-sub { font-size: 15px; color: var(--text-muted); min-height: 20px; }
+.tuner-scale {
+  position: relative; height: 34px; margin: 12px 8px 8px;
+  background: linear-gradient(90deg, #fdecea, #fff8e1 35%, #e8f5e9 50%, #fff8e1 65%, #fdecea);
+  border: 1px solid var(--border); border-radius: 17px;
+}
+.tuner-center { position: absolute; left: 50%; top: 4px; bottom: 4px; width: 2px; background: var(--green); transform: translateX(-50%); }
+.tuner-tick { position: absolute; top: 5px; font-size: 18px; color: var(--text-muted); }
+.tuner-tick.left { left: 12px; } .tuner-tick.right { right: 12px; }
+.tuner-needle {
+  position: absolute; top: -4px; bottom: -4px; left: 50%; width: 6px; margin-left: -3px;
+  border-radius: 3px; background: var(--text-muted); transition: left 0.12s ease-out, background 0.15s;
+}
+.tuner-needle.ok { background: var(--green); } .tuner-needle.near { background: var(--yellow); } .tuner-needle.far { background: var(--red); }
+.tuner-verdict { font-family: 'Oswald', sans-serif; font-size: 22px; font-weight: 700; min-height: 30px; color: var(--text-muted); }
+.tuner-verdict.ok { color: #2e7d32; } .tuner-verdict.near { color: #8d6e00; } .tuner-verdict.far { color: #c62828; }
+.tuner-hz { font-size: 13px; color: var(--text-muted); min-height: 18px; }
+.tu-strings-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
+.tu-strings { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: 100%; max-width: 380px; }
+.tu-string {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  font-family: 'Oswald', sans-serif; color: var(--text);
+}
+.tu-string b { font-size: 22px; } .tu-string small { font-size: 10px; color: var(--text-muted); }
+.tu-string:active, .tu-string.playing { background: var(--bg3); }
+.tu-string.detected { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tu-string.detected small { color: #dbeafe; }
+
+
+/* =========================================================
+   v5.1 addition: pill that links out of the app
+   ========================================================= */
+a.btn-link-out {
+  display: block; text-align: center; text-decoration: none;
+  background: var(--card); color: var(--accent-dark);
+  border: 2px solid var(--accent);
+}
+a.btn-link-out:active { background: var(--accent); color: white; }
+
+
+/* =========================================================
+   v5.2 additions: home footer (sound loading status + credit)
+   ========================================================= */
+.home-footer {
+  flex-shrink: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 0 20px calc(env(safe-area-inset-bottom) + 8px);
+}
+.home-footer-row { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; }
+.sound-status {
+  font-size: 12px; color: var(--text-muted);
+  opacity: 0; transition: opacity 0.3s ease;
+}
+.sound-status.show { opacity: 1; }
+.btn-credit {
+  background: none; border: none;
+  color: var(--text-muted); opacity: 0.7;
+  font-size: 16px; line-height: 1;
+  padding: 6px 12px; cursor: pointer;
+}
+.btn-credit:active { opacity: 1; color: var(--accent); }
+.credit-text {
+  display: none;
+  max-width: 320px; text-align: center;
+  font-size: 12px; line-height: 1.4; color: var(--text-muted);
+  padding-bottom: 4px;
+}
+.credit-text.open { display: block; }

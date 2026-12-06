@@ -1,15 +1,15 @@
-<!-- v3.0 - favorites, copy, undo, quiz score/settings/hint, chord quiz, sound -->
+<!-- v5.2 - real guitar sounds (Meta Steel Guitar), sound loading status + credit note on the home screen -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Guitar Chords</title>
+  <title>Guitar</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="apple-mobile-web-app-title" content="Guitar Chords" />
+  <meta name="apple-mobile-web-app-title" content="Guitar" />
   <link rel="apple-touch-icon" href="icon.png" />
   <link rel="stylesheet" href="style.css" />
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet" />
@@ -34,17 +34,36 @@
     <!-- Home Screen -->
     <div id="screen-home" class="screen">
       <div class="top-bar">
-        <h1 class="app-title">Guitar Chords</h1>
+        <h1 class="app-title">Guitar</h1>
         <button id="btn-logout" class="btn-icon" title="Sign out">⏻</button>
       </div>
-      <div class="home-content">
-        <div class="mode-toggle-wrapper">
-          <div class="mode-toggle" id="mode-toggle">
-            <button class="mode-btn active" data-mode="view">📖 View</button>
-            <button class="mode-btn" data-mode="edit">✏️ Edit</button>
-          </div>
-          <p class="mode-hint" id="mode-hint">Select a note to view chords</p>
+      <div class="home-content home-pills">
+        <button id="btn-chords" class="btn-quiz-home">🎸 Chords</button>
+        <button id="btn-quiz" class="btn-quiz-home">🎓 Fretboard Quiz</button>
+        <button id="btn-chordquiz" class="btn-quiz-home">🎵 Chord Quiz</button>
+        <button id="btn-earnote" class="btn-quiz-home">👂 Ear Quiz: Find the note</button>
+        <button id="btn-earchord" class="btn-quiz-home">👂 Ear Quiz: Find the chord</button>
+        <button id="btn-metronome" class="btn-quiz-home">⏱ Metronome</button>
+        <button id="btn-tuner" class="btn-quiz-home">🎤 Tuner</button>
+        <a id="link-justin" class="btn-quiz-home btn-link-out" href="https://www.justinguitar.com/site-map-and-lesson-structure" target="_blank" rel="noopener noreferrer">🔗 JustinGuitar: Lessons ↗</a>
+      </div>
+      <div class="home-footer">
+        <div class="home-footer-row">
+          <span id="sound-status" class="sound-status"></span>
+          <button id="btn-credit" class="btn-credit" aria-label="Sound credits" aria-expanded="false">ⓘ</button>
         </div>
+        <p id="credit-text" class="credit-text">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.</p>
+      </div>
+    </div>
+
+    <!-- Chords: pick a root note (or Favorites) -->
+    <div id="screen-chordnotes" class="screen">
+      <div class="top-bar">
+        <button class="btn-back" onclick="showScreen('home')">‹ Back</button>
+        <h2 class="top-bar-title">Chords</h2>
+        <div style="width:60px"></div>
+      </div>
+      <div class="home-content">
         <div class="note-grid">
           <button class="note-btn" data-note="A">A</button>
           <button class="note-btn" data-note="B">B (H)</button>
@@ -55,17 +74,15 @@
           <button class="note-btn" data-note="G">G</button>
         </div>
         <button id="btn-favorites" class="btn-quiz-home">⭐ Favorites</button>
-        <button id="btn-quiz" class="btn-quiz-home">🎓 Fretboard Quiz</button>
-        <button id="btn-chordquiz" class="btn-quiz-home">🎵 Chord Quiz</button>
       </div>
     </div>
 
-    <!-- Chord View Screen (read-only) -->
+    <!-- Chord View Screen (view + edit / copy / delete directly on each chord) -->
     <div id="screen-chords" class="screen">
       <div class="top-bar">
-        <button class="btn-back" onclick="showScreen('home')">‹ Back</button>
+        <button class="btn-back" onclick="showScreen('chordnotes')">‹ Back</button>
         <h2 id="chord-list-title" class="top-bar-title"></h2>
-        <div style="width:60px"></div>
+        <button id="btn-add-new" class="btn-save">+ New</button>
       </div>
       <div class="chord-scroll-wrapper">
         <div id="chord-carousel" class="chord-carousel"></div>
@@ -83,16 +100,6 @@
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- Edit/Manage Screen -->
-    <div id="screen-manage" class="screen">
-      <div class="top-bar">
-        <button class="btn-back" onclick="showScreen('home')">‹ Back</button>
-        <h2 id="manage-title" class="top-bar-title"></h2>
-        <button id="btn-add-new" class="btn-save">+ New</button>
-      </div>
-      <div id="manage-list" class="manage-list"></div>
     </div>
 
     <!-- Add/Edit Chord Screen -->
@@ -264,8 +271,8 @@
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Auto-next</span>
               <div class="mini-toggle" id="toggle-autonext">
-                <button class="mini-btn active" data-val="off">Off</button>
-                <button class="mini-btn" data-val="on">On</button>
+                <button class="mini-btn" data-val="off">Off</button>
+                <button class="mini-btn active" data-val="on">On</button>
               </div>
             </div>
             <div class="quiz-toggle-row">
@@ -393,6 +400,294 @@
           <div id="cq-diagram" class="cq-diagram-container"></div>
         </div>
 
+      </div>
+    </div>
+
+
+    <!-- Ear Quiz: Find the note (landscape) -->
+    <div id="screen-earnote" class="screen">
+      <div class="quiz-layout" id="en-layout">
+        <div class="quiz-left">
+          <div class="quiz-topbar">
+            <button class="btn-back" id="en-back">‹ Back</button>
+            <span class="quiz-title">Ear: Find the note</span>
+            <button class="btn-sound" id="en-focus" type="button" title="Hide menu (more room for the fretboard)">⤢</button>
+          </div>
+          <div class="quiz-scorebar">
+            <span class="score-item">✓ <b id="en-score-correct">0</b> / <b id="en-score-total">0</b></span>
+            <span class="score-item"><b id="en-score-percent">–</b></span>
+            <span class="score-item score-streak" id="en-score-streak">🔥 0 in a row</span>
+          </div>
+
+          <button class="settings-toggle" id="en-btn-settings" type="button">
+            <span class="settings-toggle-main">⚙ Settings</span>
+            <span class="settings-summary" id="en-settings-summary"></span>
+            <span class="settings-arrow">▼</span>
+          </button>
+          <div class="quiz-toggles quiz-settings" id="en-settings">
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Find</span>
+              <div class="mini-toggle" id="en-t-mode"><button class="mini-btn active" data-val="one">Find once</button><button class="mini-btn" data-val="all">Find all</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Strings</span>
+              <button class="string-select-btn" id="en-btn-string-select" type="button">
+                <span id="en-string-text">All strings</span><span class="string-select-arrow">▼</span>
+              </button>
+            </div>
+            <div class="string-dropdown" id="en-string-dropdown"><label class="string-option"><input type="checkbox" data-string="0" checked /> 1st (e)</label><label class="string-option"><input type="checkbox" data-string="1" checked /> 2nd (B)</label><label class="string-option"><input type="checkbox" data-string="2" checked /> 3rd (G)</label><label class="string-option"><input type="checkbox" data-string="3" checked /> 4th (D)</label><label class="string-option"><input type="checkbox" data-string="4" checked /> 5th (A)</label><label class="string-option"><input type="checkbox" data-string="5" checked /> 6th (E)</label></div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Frets</span>
+              <div class="fret-range">
+                <select id="en-fret-from" class="mini-select"></select>
+                <span>to</span>
+                <select id="en-fret-to" class="mini-select"></select>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Notes</span>
+              <div class="mini-toggle" id="en-t-notes"><button class="mini-btn active" data-val="natural">Natural only</button><button class="mini-btn" data-val="all">All notes</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Accidentals</span>
+              <div class="mini-toggle" id="en-t-acc"><button class="mini-btn active" data-val="sharp">#</button><button class="mini-btn" data-val="flat">b</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Repeat tone</span>
+              <div class="mini-toggle" id="en-t-repeat"><button class="mini-btn active" data-val="demand">On demand</button><button class="mini-btn" data-val="auto">Auto</button></div>
+            </div>
+            <div class="quiz-toggle-row" id="en-repeat-row" style="display:none;">
+              <span class="quiz-toggle-label">Every</span>
+              <div class="stepper">
+                <button class="step-btn" id="en-rep-minus" type="button">−</button>
+                <span class="step-val" id="en-rep-value">5.0 s</span>
+                <button class="step-btn" id="en-rep-plus" type="button">+</button>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Auto-next</span>
+              <div class="mini-toggle" id="en-t-autonext"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Help after 2 wrong</span>
+              <div class="mini-toggle" id="en-t-help"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Hear tapped notes</span>
+              <div class="mini-toggle" id="en-t-taps"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Show note name</span>
+              <div class="mini-toggle" id="en-t-reveal"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">String hint</span>
+              <div class="mini-toggle" id="en-t-strhint"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Smart</span>
+              <div class="mini-toggle" id="en-t-smart"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">🎤 Microphone</span>
+              <div class="mini-toggle" id="en-t-mic"><button class="mini-btn active" data-val="off">Off</button><button class="mini-btn" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row" id="en-row-micauto" style="display:none;">
+              <span class="quiz-toggle-label">Auto-answer</span>
+              <div class="mini-toggle" id="en-t-micauto">
+                <button class="mini-btn active" data-val="off">Off</button>
+                <button class="mini-btn" data-val="on">On</button>
+              </div>
+            </div>
+            <p class="mic-note">The microphone is only on while this is On. Nothing is recorded.</p>
+          </div>
+
+          <div class="quiz-question-box">
+            <p class="quiz-question" id="en-question">—</p>
+          </div>
+          <button id="en-replay" class="btn-replay" type="button">🔁 Play tone again</button>
+          <div id="en-counter" class="quiz-counter" style="display:none;"></div>
+          <button id="en-hint" class="btn-hint" type="button">💡 Hint</button>
+          <button id="en-next" class="btn-next">Next tone ›</button>
+        </div>
+
+        <div class="quiz-right en-right">
+          <div class="en-mic-panel" id="en-mic-panel" style="display:none;">
+            <div id="en-mic-line"></div>
+            <div id="en-mic-verdict" class="en-mic-verdict"></div>
+          </div>
+          <div id="en-fretboard-container" class="quiz-fretboard-container"></div>
+          <div class="en-float">
+            <span class="en-float-msg" id="en-float-msg"></span>
+            <span class="en-float-count" id="en-float-count"></span>
+            <button class="en-float-btn" id="en-focus-replay" type="button">🔁</button>
+            <button class="en-float-btn" id="en-focus-next" type="button">Next ›</button>
+            <button class="en-float-btn" id="en-focus-bar-close" type="button">☰</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ear Quiz: Find the chord (landscape) -->
+    <div id="screen-earchord" class="screen">
+      <div class="quiz-layout">
+        <div class="quiz-left">
+          <div class="quiz-topbar">
+            <button class="btn-back" id="ec-back">‹ Back</button>
+            <span class="quiz-title">Ear: Find the chord</span>
+          </div>
+          <div class="quiz-scorebar">
+            <span class="score-item">✓ <b id="ec-score-correct">0</b> / <b id="ec-score-total">0</b></span>
+            <span class="score-item"><b id="ec-score-percent">–</b></span>
+            <span class="score-item score-streak" id="ec-score-streak">🔥 0 in a row</span>
+          </div>
+
+          <button class="settings-toggle" id="ec-btn-settings" type="button">
+            <span class="settings-toggle-main">⚙ Settings</span>
+            <span class="settings-summary" id="ec-settings-summary"></span>
+            <span class="settings-arrow">▼</span>
+          </button>
+          <div class="quiz-toggles quiz-settings" id="ec-settings">
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Chords</span>
+              <div class="mini-toggle" id="ec-t-favs"><button class="mini-btn active" data-val="all">All</button><button class="mini-btn" data-val="favs">★ Favorites</button></div>
+            </div>
+            <div class="quiz-toggle-row stack">
+              <span class="quiz-toggle-label">Root notes</span>
+              <div class="root-chips" id="ec-roots"><button class="chip active" data-root="A" type="button">A</button><button class="chip active" data-root="B" type="button">B</button><button class="chip active" data-root="C" type="button">C</button><button class="chip active" data-root="D" type="button">D</button><button class="chip active" data-root="E" type="button">E</button><button class="chip active" data-root="F" type="button">F</button><button class="chip active" data-root="G" type="button">G</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Repeat tone</span>
+              <div class="mini-toggle" id="ec-t-repeat"><button class="mini-btn active" data-val="demand">On demand</button><button class="mini-btn" data-val="auto">Auto</button></div>
+            </div>
+            <div class="quiz-toggle-row" id="ec-repeat-row" style="display:none;">
+              <span class="quiz-toggle-label">Every</span>
+              <div class="stepper">
+                <button class="step-btn" id="ec-rep-minus" type="button">−</button>
+                <span class="step-val" id="ec-rep-value">5.0 s</span>
+                <button class="step-btn" id="ec-rep-plus" type="button">+</button>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Auto-next</span>
+              <div class="mini-toggle" id="ec-t-autonext"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Help after 2 wrong</span>
+              <div class="mini-toggle" id="ec-t-help"><button class="mini-btn" data-val="off">Off</button><button class="mini-btn active" data-val="on">On</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Diagram after answer</span>
+              <div class="mini-toggle" id="ec-t-diagram"><button class="mini-btn active" data-val="show">Show</button><button class="mini-btn" data-val="hide">Hide</button></div>
+            </div>
+          </div>
+
+          <div class="quiz-question-box">
+            <p class="quiz-question" id="ec-question">—</p>
+          </div>
+          <button id="ec-replay" class="btn-replay" type="button">🔁 Play chord again</button>
+          <div id="ec-answer-panel" class="quiz-answer-panel"></div>
+          <div id="ec-empty" class="cq-empty" style="display:none;"></div>
+          <button id="ec-hint" class="btn-hint" type="button">💡 Hint (root note)</button>
+          <button id="btn-ec-next" class="btn-next">Next chord ›</button>
+        </div>
+        <div class="quiz-right">
+          <div id="ec-diagram" class="cq-diagram-container"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metronome (portrait) -->
+    <div id="screen-metronome" class="screen">
+      <div class="top-bar">
+        <button class="btn-back" id="met-back">‹ Back</button>
+        <h2 class="top-bar-title">Metronome</h2>
+        <div style="width:60px"></div>
+      </div>
+      <div class="met-content">
+        <div class="met-display">
+          <input id="met-bpm" class="met-bpm" type="number" inputmode="numeric" min="20" max="300" value="100" aria-label="BPM" />
+          <div class="met-unit">BPM</div>
+          <div class="met-tempo-name" id="met-tempo-name"></div>
+        </div>
+        <div class="met-beats" id="met-beats"></div>
+        <div class="met-steps">
+          <button class="met-step" id="met-m10" type="button">−10</button>
+          <button class="met-step" id="met-m1"  type="button">−1</button>
+          <button class="met-step" id="met-p1"  type="button">+1</button>
+          <button class="met-step" id="met-p10" type="button">+10</button>
+        </div>
+        <button class="met-start" id="met-start" type="button">▶ Start</button>
+        <button class="met-tap" id="met-tap" type="button" style="display:none;">TAP tempo</button>
+        <div class="met-settings">
+          <div class="quiz-toggle-row">
+            <span class="quiz-toggle-label">Accent on beat 1</span>
+            <div class="mini-toggle" id="met-t-accent">
+              <button class="mini-btn active" data-val="off">Off</button>
+              <button class="mini-btn" data-val="on">On</button>
+            </div>
+          </div>
+          <div class="quiz-toggle-row" id="met-beats-row" style="display:none;">
+            <span class="quiz-toggle-label">Beats per bar</span>
+            <select id="met-sel-beats" class="mini-select"></select>
+          </div>
+          <div class="quiz-toggle-row">
+            <span class="quiz-toggle-label">Tap tempo</span>
+            <div class="mini-toggle" id="met-t-tap">
+              <button class="mini-btn active" data-val="off">Off</button>
+              <button class="mini-btn" data-val="on">On</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tuner (portrait) -->
+    <div id="screen-tuner" class="screen">
+      <div class="top-bar">
+        <button class="btn-back" id="tu-back">‹ Back</button>
+        <h2 class="top-bar-title">Tuner</h2>
+        <div style="width:60px"></div>
+      </div>
+      <div class="tuner-content">
+        <div class="tuner-display">
+          <div class="tuner-note" id="tu-note">–</div>
+          <div class="tuner-sub" id="tu-sub"></div>
+          <div class="tuner-scale">
+            <div class="tuner-tick left">♭</div><div class="tuner-center"></div><div class="tuner-tick right">♯</div>
+            <div class="tuner-needle" id="tu-needle"></div>
+          </div>
+          <div class="tuner-verdict" id="tu-verdict"></div>
+          <div class="tuner-hz" id="tu-hz"></div>
+        </div>
+        <button class="met-start" id="tu-start" type="button">🎤 Start tuner</button>
+        <p class="mic-note">The microphone is only on while the tuner is running. Nothing is recorded.</p>
+        <div class="tu-strings-label">Tap a string to hear its tone</div>
+        <div class="tu-strings" id="tu-strings"></div>
+        <div class="met-settings">
+          <div class="quiz-toggle-row">
+            <span class="quiz-toggle-label">Mode</span>
+            <div class="mini-toggle" id="tu-t-mode">
+              <button class="mini-btn active" data-val="chromatic">Any note</button>
+              <button class="mini-btn" data-val="guitar">Guitar strings</button>
+            </div>
+          </div>
+          <div class="quiz-toggle-row">
+            <span class="quiz-toggle-label">Accidentals</span>
+            <div class="mini-toggle" id="tu-t-acc">
+              <button class="mini-btn active" data-val="sharp">#</button>
+              <button class="mini-btn" data-val="flat">b</button>
+            </div>
+          </div>
+          <div class="quiz-toggle-row">
+            <span class="quiz-toggle-label">Reference</span>
+            <div class="stepper">
+              <button class="step-btn" id="tu-ref-minus" type="button">−</button>
+              <span class="step-val wide" id="tu-ref">A = 440 Hz</span>
+              <button class="step-btn" id="tu-ref-plus" type="button">+</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

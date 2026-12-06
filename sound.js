@@ -1,8 +1,12 @@
-// sound.js v1.0 - synthetic guitar sound (Karplus-Strong plucked string)
+// sound.js v2.0 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
 // ---------------------------------------------------------------------------
-// Self-contained: no files are downloaded and it works offline.
-// If we later find a library of real guitar recordings, ONLY this file is replaced.
-// Keep the exports below unchanged, then the rest of the app keeps working.
+// - Every note on every string (frets 0-12) plays the matching recording from  sounds/steel/
+//   (medium velocity "Vel02"; the file name contains the string, so the tone matches the string).
+// - The 77 files (~6 MB) are downloaded in the background the first time the app opens, stored on
+//   the phone (Cache API) and decoded one by one. After that the app also works offline.
+// - If a sound is not ready yet or is missing, the synthetic Karplus-Strong tone is played instead,
+//   so the app is never silent.
+// - Keep the exports below unchanged, then the rest of the app keeps working.
 //
 // Conventions:
 //   - "stringLow"  : 0 = low E (6th) ... 5 = high e (1st)   (same order as chord diagrams)
@@ -29,8 +33,10 @@ const VOICE = [
 const RENDER_SECONDS = 2.6;
 const CACHE_LIMIT    = 36;
 
-let ctx      = null;
-let master   = null;
+let ctx       = null;
+let master    = null;          // synthetic guitar goes through this "body" filter chain
+let sampleBus = null;          // real guitar samples go here (no extra filtering)
+let generation = 0;            // raised by stopAll(), so tones that were still waiting to start are dropped
 let soundOn  = true;
 const cache  = new Map();                 // "string:fret" -> AudioBuffer
 const active = new Array(6).fill(null);   // currently ringing note per string
@@ -111,6 +117,116 @@ export function renderPluck(freq, voice, sr, seconds = RENDER_SECONDS) {
   return out;
 }
 
+
+// ---------------------------------------------------------------------------
+// Real guitar samples (Meta Steel Guitar, CC0)
+// ---------------------------------------------------------------------------
+const SAMPLE_BASE      = new URL('sounds/steel/', import.meta.url).href;
+const SAMPLE_CACHE     = 'guitar-steel-v1';            // change the number to force a fresh download
+const SAMPLE_MAX_FRET  = 12;
+const SAMPLE_LEVEL     = 0.85;                         // every sample is balanced to this peak level
+const STRING_FILE      = ['LowE', 'A', 'D', 'G', 'B', 'HighE'];
+const NOTE_FILE        = ['C', 'Cs', 'D', 'Ds', 'E', 'F', 'Fs', 'G', 'Gs', 'A', 'As', 'B'];
+const SEMITONE         = Math.pow(2, 1 / 12);
+
+const samples = new Map();     // file name -> { raw: ArrayBuffer|null, buf: AudioBuffer|null, gain, failed, decoding }
+
+// Which file (and playback speed) belongs to a string + fret. null = no sample (synthetic is used).
+export function sampleSpec(stringLow, fret) {
+  if (!(stringLow >= 0 && stringLow <= 5) || !(fret >= 0 && fret <= SAMPLE_MAX_FRET)) return null;
+  let midi = OPEN_MIDI[stringLow] + fret, rate = 1;
+  // B2 was not recorded on the low E string: play the A#2 recording a semitone up (same as Meta's own map)
+  if (stringLow === 0 && midi === 47) { midi = 46; rate = SEMITONE; }
+  const file = 'INSGuitarSteel_String' + STRING_FILE[stringLow] + '_Vel02_' +
+               NOTE_FILE[midi % 12] + (Math.floor(midi / 12) - 1) + '_01.ogg';
+  return { file, rate };
+}
+export function allSampleFiles() {
+  const set = new Set();
+  for (let st = 0; st < 6; st++) for (let f = 0; f <= SAMPLE_MAX_FRET; f++) set.add(sampleSpec(st, f).file);
+  return [...set];
+}
+
+// ----- decoding (one file at a time, in the background) -----
+const decodeQueue = [];
+let   pumping     = false;
+async function pumpDecode() {
+  if (pumping) return;
+  pumping = true;
+  while (decodeQueue.length) await decodeFile(decodeQueue.shift());
+  pumping = false;
+}
+function decodeFile(file) {
+  const s = samples.get(file);
+  if (!s) return Promise.resolve(null);
+  if (s.buf) return Promise.resolve(s.buf);
+  if (s.decoding) return s.decoding;
+  if (!s.raw || s.failed) return Promise.resolve(null);
+  const c = ensureCtx();
+  if (!c) return Promise.resolve(null);
+  s.decoding = (async () => {
+    try {
+      const buf = await c.decodeAudioData(s.raw.slice(0));
+      const ch = buf.getChannelData(0);
+      let peak = 1e-6;
+      for (let i = 0; i < ch.length; i++) { const v = Math.abs(ch[i]); if (v > peak) peak = v; }
+      s.gain = Math.min(4, SAMPLE_LEVEL / peak);
+      s.buf = buf;
+    } catch (e) {
+      s.failed = true;
+    }
+    s.raw = null;
+    s.decoding = null;
+    return s.buf;
+  })();
+  return s.decoding;
+}
+
+// ----- download (parallel, stored on the phone) -----
+let preloadPromise = null;
+// onProgress({ done, total, failed, finished }) is called while the files are fetched.
+export function startSamplePreload(onProgress) {
+  if (preloadPromise) return preloadPromise;
+  const files = allSampleFiles();
+  const total = files.length;
+  let done = 0, failed = 0;
+  const report = finished => { if (onProgress) { try { onProgress({ done, total, failed, finished }); } catch (e) {} } };
+  report(false);
+
+  const cachePromise = ('caches' in window) ? caches.open(SAMPLE_CACHE).catch(() => null) : Promise.resolve(null);
+  const queue = files.slice();
+  const worker = async () => {
+    const cache = await cachePromise;
+    while (queue.length) {
+      const file = queue.shift();
+      const url = SAMPLE_BASE + file;
+      try {
+        let resp = cache ? await cache.match(url) : undefined;
+        if (!resp) {
+          resp = await fetch(url);
+          if (!resp.ok) throw new Error('HTTP ' + resp.status);
+          if (cache) { try { await cache.put(url, resp.clone()); } catch (e) {} }
+        }
+        const raw = await resp.arrayBuffer();
+        samples.set(file, { raw, buf: null, gain: 1, failed: false, decoding: null });
+        decodeQueue.push(file);
+        pumpDecode();
+      } catch (e) {
+        failed++;
+      }
+      done++;
+      report(false);
+    }
+  };
+  preloadPromise = Promise.all([worker(), worker(), worker(), worker()]).then(() => report(true));
+  return preloadPromise;
+}
+export function sampleStatus() {
+  let decoded = 0;
+  samples.forEach(s => { if (s.buf) decoded++; });
+  return { total: allSampleFiles().length, downloaded: samples.size, decoded };
+}
+
 // ---------------------------------------------------------------------------
 // Audio engine (browser)
 // ---------------------------------------------------------------------------
@@ -139,6 +255,11 @@ function ensureCtx() {
 
   body1.connect(body2); body2.connect(top); top.connect(comp); comp.connect(out); out.connect(ctx.destination);
   master = body1;
+
+  // Real guitar samples skip the "body" filters (the recordings already have a body) but share the limiter
+  sampleBus = ctx.createGain();
+  sampleBus.gain.value = 1;
+  sampleBus.connect(comp);
   return ctx;
 }
 
@@ -155,33 +276,75 @@ function getBuffer(c, stringLow, fret) {
   return buf;
 }
 
-function pluck(stringLow, fret, delaySec, velocity) {
-  const c = ensureCtx();
-  if (!c || stringLow < 0 || stringLow > 5) return;
-  if (c.state !== 'running') c.resume().catch(() => {});
-
-  const buf = getBuffer(c, stringLow, fret);
-  const t   = c.currentTime + delaySec + 0.005;
-
-  // A string can only ring one note at a time: damp the previous note on this string
+// A string can only ring one note at a time: damp the previous note on this string
+function damp(stringLow, t) {
   const prev = active[stringLow];
-  if (prev) {
-    try {
-      prev.g.gain.cancelScheduledValues(t);
-      prev.g.gain.setTargetAtTime(0, t, 0.015);
-      prev.src.stop(t + 0.12);
-    } catch (e) {}
-  }
+  if (!prev) return;
+  try {
+    prev.g.gain.cancelScheduledValues(t);
+    prev.g.gain.setTargetAtTime(0, t, 0.015);
+    prev.src.stop(t + 0.12);
+  } catch (e) {}
+}
+function register(stringLow, src, g) {
+  const voice = { src, g };
+  active[stringLow] = voice;
+  src.onended = () => { if (active[stringLow] === voice) active[stringLow] = null; };
+}
 
+function playSynth(c, stringLow, fret, t, velocity) {
+  const buf = getBuffer(c, stringLow, fret);
+  damp(stringLow, t);
   const src = c.createBufferSource();
   src.buffer = buf;
   const g = c.createGain();
   g.gain.value = velocity;
   src.connect(g); g.connect(master);
   src.start(t);
-  const voice = { src, g };
-  active[stringLow] = voice;
-  src.onended = () => { if (active[stringLow] === voice) active[stringLow] = null; };
+  register(stringLow, src, g);
+}
+
+function playSample(c, stringLow, s, rate, t, velocity) {
+  damp(stringLow, t);
+  const src = c.createBufferSource();
+  src.buffer = s.buf;
+  if (rate !== 1) src.playbackRate.value = rate;
+  const g = c.createGain();
+  const v = velocity * s.gain;
+  const endT = t + s.buf.duration / rate;
+  g.gain.setValueAtTime(0, t);                              // tiny fade-in: no click
+  g.gain.linearRampToValueAtTime(v, t + 0.002);
+  g.gain.setValueAtTime(v, Math.max(t + 0.003, endT - 0.2)); // soft fade-out at the very end
+  g.gain.linearRampToValueAtTime(0, endT);
+  src.connect(g); g.connect(sampleBus);
+  src.start(t);
+  register(stringLow, src, g);
+}
+
+function pluck(stringLow, fret, delaySec, velocity) {
+  const c = ensureCtx();
+  if (!c || stringLow < 0 || stringLow > 5) return;
+  if (c.state !== 'running') c.resume().catch(() => {});
+
+  const t    = c.currentTime + delaySec + 0.005;
+  const spec = sampleSpec(stringLow, fret);
+  const s    = spec && samples.get(spec.file);
+
+  if (s && s.buf) {                                          // normal case: real guitar, ready
+    playSample(c, stringLow, s, spec.rate, t, velocity);
+    return;
+  }
+  if (s && !s.failed && (s.raw || s.decoding)) {             // downloaded, just not decoded yet: wait a moment
+    const gen = generation;
+    decodeFile(spec.file).then(buf => {
+      if (gen !== generation) return;                        // stopAll() was called meanwhile
+      const t2 = Math.max(t, c.currentTime + 0.005);
+      if (buf) playSample(c, stringLow, s, spec.rate, t2, velocity);
+      else playSynth(c, stringLow, fret, t2, velocity);
+    });
+    return;
+  }
+  playSynth(c, stringLow, fret, t, velocity);                // not downloaded (yet): synthetic safety net
 }
 
 // ---------------------------------------------------------------------------
@@ -239,12 +402,50 @@ export function playChord(frets, strumMs = 38) {
 }
 
 export function stopAll() {
+  generation++;
   if (!ctx) return;
   const t = ctx.currentTime;
   for (let s = 0; s < 6; s++) {
     const v = active[s];
     if (!v) continue;
-    try { v.g.gain.setTargetAtTime(0, t, 0.02); v.src.stop(t + 0.15); } catch (e) {}
+    try { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.02); v.src.stop(t + 0.15); } catch (e) {}
     active[s] = null;
   }
+}
+
+
+// ---------------------------------------------------------------------------
+// v1.1 additions (used by the metronome, ear quizzes, tuner and microphone)
+// ---------------------------------------------------------------------------
+
+// The shared audio engine (the microphone and the metronome use the same one)
+export function getAudioContext() { return ensureCtx(); }
+
+// iOS: 'play-and-record' while the microphone is on, 'playback' otherwise. Ignored where unsupported.
+export function setAudioSessionType(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {}
+}
+
+// One note, chord-diagram order (stringLow: 0 = low E ... 5 = high e).
+// An explicit "play this" - it ignores the sound on/off button (used by the ear quizzes and the tuner).
+export function playNote(stringLow, fret) {
+  unlockAudio();
+  pluck(stringLow, fret, 0, 1);
+}
+
+// Metronome click at an exact time (seconds on the audio clock).
+export function playClick(when, accent) {
+  const c = ensureCtx();
+  if (!c) return;
+  const t = Math.max(when, c.currentTime);
+  const osc = c.createOscillator();
+  const g   = c.createGain();
+  osc.type = 'triangle';
+  osc.frequency.value = accent ? 1560 : 1040;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(accent ? 0.95 : 0.7, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+  osc.connect(g); g.connect(c.destination);
+  osc.start(t);
+  osc.stop(t + 0.09);
 }

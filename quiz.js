@@ -1,4 +1,4 @@
-// quiz.js v1.0 - Fretboard Quiz (moved out of app.js)
+// quiz.js v1.1 - Fretboard Quiz (auto-next on by default)
 // ---------------------------------------------------------------------------
 // New in this version: score + streak, collapsible settings, fret range,
 // help after 2 wrong answers, Hint in "Find all", Auto-next, Smart questions
@@ -35,7 +35,7 @@ const posKey = p => p.string + ':' + p.fret;
 const S = {
   type: 'name', noteType: 'natural', accidental: 'sharp', showNames: true,
   strings: [0, 1, 2, 3, 4, 5], fretFrom: 0, fretTo: MAX_FRET,
-  autoNext: false, smart: true,
+  autoNext: true, smart: true,
   question: null, answered: false, wrong: 0, scored: false,
   dots: [],          // feedback dots {string, fret, color}
   hints: [],         // positions shown by the Hint button
