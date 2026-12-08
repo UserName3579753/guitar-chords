@@ -1,4 +1,5 @@
-// earchord.js v1.2 - Ear Quiz: Find the chord (landscape layout: settings fold down, repeat in the bottom bar)
+// earchord.js v1.3 - Ear Quiz: Find the chord (landscape layout: settings fold down, repeat in the bottom bar)
+// v1.3: "Edit favorites" button in the settings (opens the Favorites screen, Back returns to the quiz)
 // v1.2: chord buttons wrap over several rows, Favorites on / Auto-next off / Help off by default, "Again" always works
 // ---------------------------------------------------------------------------
 // The app strums one of YOUR saved chords. You find it on your guitar and tap
@@ -211,7 +212,14 @@ setupToggle('ec-t-autonext', v => { S.autoNext = v === 'on'; if (!S.autoNext) cl
 setupToggle('ec-t-help',     v => { S.help = v === 'on'; if (!S.help) Object.values(nameBtns).forEach(b => b.classList.remove('pulse')); });
 setupToggle('ec-t-diagram',  v => { S.showDiagram = v === 'show'; renderDiagram(); });
 wireRepeat({ toggle: 'ec-t-repeat', row: 'ec-repeat-row', minus: 'ec-rep-minus', plus: 'ec-rep-plus', value: 'ec-rep-value' }, rep, updateSummary);
-setupSettingsPanel({ button: 'ec-btn-settings', panel: 'ec-settings', backdrop: 'ec-backdrop', done: 'ec-settings-done' });
+const settingsPanel = setupSettingsPanel({ button: 'ec-btn-settings', panel: 'ec-settings', backdrop: 'ec-backdrop', done: 'ec-settings-done' });
+
+// "Edit favorites": opens the Favorites screen (in app.js). Back there returns to this quiz with the new favorites.
+$('ec-edit-favs').addEventListener('click', () => {
+  settingsPanel.close();
+  clearAutoNext(); rep.stop(); stopAll();
+  window.openFavorites({ onBack: chords => resumeEarChord(chords) });
+});
 
 $('ec-roots').querySelectorAll('.chip').forEach(chip => {
   chip.addEventListener('click', () => {
@@ -247,6 +255,14 @@ export function enterEarChord(chords) {
   S.chord = null;
   S.score = { correct: 0, total: 0, streak: 0 };
   showScore('ec-', S.score);
+  updateSummary();
+  window.showScreen('earchord');
+  nextChord();
+}
+
+// Back from the Favorites screen: same quiz, score kept, new chord picked from the (possibly changed) favorites
+export function resumeEarChord(chords) {
+  if (Array.isArray(chords)) S.chords = chords;
   updateSummary();
   window.showScreen('earchord');
   nextChord();

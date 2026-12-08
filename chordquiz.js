@@ -1,4 +1,4 @@
-// chordquiz.js v1.3 (Favorites on by default) - Chord Quiz (landscape layout: settings fold down from the top menu) (horizontal diagram) (free choice: tap a position, then tap its note)
+// chordquiz.js v1.4 ("Edit favorites" button in the settings) (Favorites on by default) - Chord Quiz (landscape layout: settings fold down from the top menu) (horizontal diagram) (free choice: tap a position, then tap its note)
 // ---------------------------------------------------------------------------
 // Uses the chords you have saved. A chord is shown as a diagram. Every string
 // that sounds (fretted notes, barres and open strings) is a "position".
@@ -337,7 +337,14 @@ $('cq-roots').querySelectorAll('.chip').forEach(chip => {
 });
 
 // Settings panel: folds down from the top menu (closed to start with)
-setupSettingsPanel({ button: 'btn-cq-settings', panel: 'cq-settings', backdrop: 'cq-backdrop', done: 'cq-settings-done' });
+const settingsPanel = setupSettingsPanel({ button: 'btn-cq-settings', panel: 'cq-settings', backdrop: 'cq-backdrop', done: 'cq-settings-done' });
+
+// "Edit favorites": opens the Favorites screen (in app.js). Back there returns to this quiz with the new favorites.
+$('cq-edit-favs').addEventListener('click', () => {
+  settingsPanel.close();
+  stopAll();
+  window.openFavorites({ onBack: chords => resumeChordQuiz(chords) });
+});
 
 // =====================
 // Buttons
@@ -371,6 +378,14 @@ export function enterChordQuiz(chords) {
   updateSoundBtn();
   updateSummary();
   buildNoteButtons();
+  window.showScreen('chordquiz');
+  nextChord();
+}
+
+// Back from the Favorites screen: same quiz, score kept, new chord picked from the (possibly changed) favorites
+export function resumeChordQuiz(chords) {
+  if (Array.isArray(chords)) S.chords = chords;
+  updateSummary();
   window.showScreen('chordquiz');
   nextChord();
 }

@@ -1,4 +1,4 @@
-/* v5.7 - cleaned up: the old left-panel quiz rules are gone (the quizzes are styled in landscape.css) */
+/* v5.8 - Favorites screen (a button per chord) + "Edit favorites" button in quiz settings. v5.7 - cleaned up: the old left-panel quiz rules are gone (the quizzes are styled in landscape.css) */
 :root {
   --bg: #f4f6fa;
   --bg2: #ffffff;
@@ -643,3 +643,42 @@ a.btn-link-out:active { background: var(--accent); color: white; }
   opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
 }
 .sound-status.show { opacity: 1; pointer-events: auto; }
+
+/* =====================
+   Favorites screen (a button per chord)
+   ===================== */
+.fav-count {
+  min-width: 60px; text-align: right;
+  font-family: 'Oswald', sans-serif; font-size: 16px; color: var(--text-muted);
+}
+.fav-content {
+  flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 14px 16px calc(env(safe-area-inset-bottom) + 24px);
+  padding-left: calc(env(safe-area-inset-left) + 16px);
+  padding-right: calc(env(safe-area-inset-right) + 16px);
+}
+.fav-hint { font-size: 14px; color: var(--text-muted); text-align: center; margin-bottom: 12px; }
+.fav-group { margin-bottom: 14px; }
+.fav-group-title {
+  font-family: 'Oswald', sans-serif; font-size: 18px; font-weight: 600;
+  color: var(--accent); margin-bottom: 6px;
+}
+.fav-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.fav-chord-btn {
+  min-width: 64px; padding: 11px 14px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 12px;
+  font-family: 'Oswald', sans-serif; font-size: 17px; font-weight: 600;
+  cursor: pointer; transition: transform 0.12s, background 0.15s, border-color 0.15s;
+  box-shadow: 0 1px 4px rgba(31,41,55,0.08);
+}
+.fav-chord-btn:active { transform: scale(0.95); }
+.fav-chord-btn.on { background: var(--yellow); border-color: var(--yellow); color: #1f2937; }
+.fav-empty { text-align: center; color: var(--text-muted); font-size: 16px; padding: 40px 20px; line-height: 1.4; }
+/* "Edit favorites" button in the quiz settings */
+.fav-edit-btn {
+  height: 34px; padding: 0 16px;
+  background: var(--yellow); color: #1f2937; border: none; border-radius: 50px;
+  font-family: 'Source Sans 3', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.fav-edit-btn:active { transform: scale(0.96); }

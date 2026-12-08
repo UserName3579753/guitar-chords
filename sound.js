@@ -1,4 +1,4 @@
-// sound.js v2.2 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
+// sound.js v2.3 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
 // ---------------------------------------------------------------------------
 // - Every note on every string (frets 0-12) plays the matching recording from  sounds/steel/
 //   (medium velocity "Vel02"; the file name contains the string, so the tone matches the string).
@@ -11,6 +11,9 @@
 // - v2.2: the sound keeps working after the app has been in the background / unused for a long time.
 //   iOS can suspend or "interrupt" the audio engine. Now every tap wakes it up, a note waits until the engine
 //   runs, and if the engine is dead it is rebuilt automatically (no need to restart the app).
+// - v2.3: the engine is now rebuilt INSIDE the tap (iOS only allows a new/resumed engine to start during the tap itself;
+//   v2.2 waited 0.7 s first, so the rebuilt engine stayed silent). Also rebuilt after the app has been in the background
+//   for a while, or if the engine claims to run but its clock is frozen.
 // - Keep the exports below unchanged, then the rest of the app keeps working.
 //
 // Conventions:
@@ -337,48 +340,83 @@ function ensureCtx() {
 // ---------------------------------------------------------------------------
 // Keeping the engine alive (iOS suspends / interrupts it after a long time in the background)
 // ---------------------------------------------------------------------------
-let runPromise = null, lastRebuild = 0;
-const withTimeout = (p, ms) => Promise.race([p, new Promise(res => setTimeout(res, ms))]);
+// The golden rule of iOS: an engine can only be started (resumed / created) DURING a tap. So everything that
+// wakes or rebuilds the engine happens synchronously in revive(), which runs at the very start of every tap.
+let builtAt = 0, lastRebuild = 0, hiddenAt = 0, sample = null;   // sample = clock check { wall, audio, c }
+const HIDDEN_REBUILD_MS = 20000;   // app has been in the background this long: build a fresh engine to be safe
 
 // Throw the old engine away and build a new one (decoded samples are kept: they work in any engine)
 function rebuildCtx() {
   const old = ctx;
-  ctx = null; master = null; sampleBus = null;
+  ctx = null; master = null; sampleBus = null; sample = null;
   active.fill(null);
   try { if (old) old.close().catch(() => {}); } catch (e) {}
+  lastRebuild = Date.now();
   return ensureCtx();
 }
 
-// Resolves with an engine that is running (or the best we have if the phone will not let us start it yet)
-function ensureRunning() {
-  const c0 = ensureCtx();
-  if (!c0) return Promise.resolve(null);
-  if (c0.state === 'running') return Promise.resolve(c0);
-  if (runPromise) return runPromise;
-  runPromise = (async () => {
-    let c = ctx;
-    try { await withTimeout(c.resume(), 700); } catch (e) {}
-    if (c.state !== 'running' && Date.now() - lastRebuild > 3000) {   // still dead (e.g. "interrupted"): build a fresh engine
-      lastRebuild = Date.now();
-      c = rebuildCtx();
-      if (c) { try { await withTimeout(c.resume(), 700); } catch (e) {} }
-    }
-    return c;
-  })();
-  runPromise.then(() => { runPromise = null; }, () => { runPromise = null; });
-  return runPromise;
+// Start the engine + play one silent sample (this is what really "unlocks" it on iOS)
+function kick(c) {
+  if (!c) return;
+  try { c.resume().catch(() => {}); } catch (e) {}
+  try {
+    const b = c.createBuffer(1, 1, c.sampleRate);
+    const src = c.createBufferSource();
+    src.buffer = b; src.connect(c.destination); src.start(0);
+  } catch (e) {}
 }
 
-// Every tap anywhere wakes the engine if it is asleep (a tap is the only moment iOS allows it)
-function wake() {
-  if (!ctx || ctx.state === 'running') return;
-  ensureRunning();
+// Must be called synchronously inside a tap. Checks the engine and wakes / rebuilds it if needed.
+function revive() {
+  const now = Date.now();
+  let c = ctx;
+  if (c && c.state === 'closed') { ctx = null; c = null; }
+  if (!c) { c = ensureCtx(); if (c) { builtAt = now; kick(c); } return c; }
+
+  let need = false;
+  if (c.state !== 'running') need = true;                                   // asleep / "interrupted"
+  else {
+    if (hiddenAt && now - hiddenAt > HIDDEN_REBUILD_MS) need = true;        // was in the background for a while
+    if (!sample || sample.c !== c) sample = { wall: now, audio: c.currentTime, c };
+    else if (now - sample.wall >= 3000) {                                   // "running" but is the clock really moving?
+      const wallSec = (now - sample.wall) / 1000, audioSec = c.currentTime - sample.audio;
+      if (audioSec < wallSec * 0.5) need = true;
+      sample = { wall: now, audio: c.currentTime, c };
+    }
+  }
+  if (c.state === 'running' && !need) { if (hiddenAt && now - hiddenAt <= HIDDEN_REBUILD_MS) hiddenAt = 0; return c; }
+
+  // Do not rebuild an engine that was only just built (it may still be starting up) - just give it a nudge
+  if (need && now - builtAt > 2000 && now - lastRebuild > 1500) {
+    c = rebuildCtx();
+    if (c) builtAt = now;
+    hiddenAt = 0;
+  }
+  if (c && c.state !== 'running') kick(c);
+  return c;
 }
-['touchend', 'click'].forEach(ev => document.addEventListener(ev, wake, { capture: true, passive: true }));
-// Coming back to the app: try a gentle resume (works if iOS allows it; otherwise the next tap does it)
+
+// Resolves with a running engine, or null if the phone will not start one within "ms" milliseconds
+function waitRunning(ms) {
+  return new Promise(res => {
+    const t0 = performance.now();
+    const check = () => {
+      const c = ctx;
+      if (c && c.state === 'running') { res(c); return; }
+      if (performance.now() - t0 > ms) { res(null); return; }
+      setTimeout(check, 25);
+    };
+    check();
+  });
+}
+
+// Every tap anywhere checks the engine (a tap is the only moment iOS allows it to be started)
+['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => { if (ctx) revive(); }, { capture: true, passive: true }));
+// Remember when the app went to the background
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !ctx) return;
-  if (ctx.state !== 'running') { try { ctx.resume().catch(() => {}); } catch (e) {} }
+  if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+  // Coming back to the app: try a gentle resume (works if iOS allows it; otherwise the next tap does it)
+  if (ctx && ctx.state !== 'running') { try { ctx.resume().catch(() => {}); } catch (e) {} }
 });
 window.addEventListener('pageshow', () => {
   if (ctx && ctx.state !== 'running') { try { ctx.resume().catch(() => {}); } catch (e) {} }
@@ -447,10 +485,12 @@ function pluck(stringLow, fret, delaySec, velocity) {
   const c = ensureCtx();
   if (!c) return;
   if (c.state === 'running') { pluckNow(c, stringLow, fret, delaySec, velocity); return; }
-  // The engine is asleep (iOS suspended it): wake it up first, then play. A stopAll() meanwhile cancels the note.
+  // The engine is asleep (the tap has already tried to wake / rebuild it): wait for it, then play.
+  // A stopAll() meanwhile cancels the note, and a note is never played "late" in a burst.
   const gen = generation;
-  ensureRunning().then(c2 => {
-    if (gen !== generation || !c2 || c2.state !== 'running') return;   // never play "old" notes in a burst later
+  try { c.resume().catch(() => {}); } catch (e) {}
+  waitRunning(1500).then(c2 => {
+    if (gen !== generation || !c2) return;
     pluckNow(c2, stringLow, fret, delaySec, velocity);
   });
 }
@@ -486,14 +526,8 @@ function pluckNow(c, stringLow, fret, delaySec, velocity) {
 
 // Call this inside a tap/click (iOS only allows sound after a user tap).
 export function unlockAudio() {
-  const c = ensureCtx();
+  const c = revive() || ensureCtx();
   if (!c) return false;
-  if (c.state !== 'running') { c.resume().catch(() => {}); ensureRunning(); }
-  try {
-    const b = c.createBuffer(1, 1, c.sampleRate);
-    const s = c.createBufferSource();
-    s.buffer = b; s.connect(c.destination); s.start(0);
-  } catch (e) {}
   return true;
 }
 

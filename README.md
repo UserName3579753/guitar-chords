@@ -86,7 +86,7 @@ All four quizzes share the same layout:
 | `sounds/steel/` | 77+ guitar recordings (`.ogg`), see Guitar sounds below |
 | `icon.png`, `hand.jpg` | Images |
 
-All files must be uploaded together. A ready-made zip (`guitar-app-v5.7.zip`) contains them all except the sound files, `icon.png` and `hand.jpg`, which stay in your repository as they are.
+All files must be uploaded together. A ready-made zip (`guitar-app-v5.8.zip`) contains them all except the sound files, `icon.png` and `hand.jpg`, which stay in your repository as they are.
 
 ## Setup (GitHub Pages)
 1. Upload all files (including `icon.png` and `hand.jpg`) to the repository root
@@ -129,7 +129,12 @@ Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (https://github.com/fa
 Vanilla HTML/CSS/JS, ES modules, Firebase Auth + Firestore, PWA manifest. No build step.
 
 
-## What changed in this update
+## What changed in this update (v5.8)
+- **New Favorites screen** (Chords -> Favorites): shows ALL your chords as buttons, grouped by root note. Tap a chord to make it a favorite (the button turns yellow, like the star). Tap again to remove it. Saved right away. The star on each chord under Chords still works as before. (The old Favorites carousel with diagrams is replaced by this screen.)
+- **"★ Edit favorites" button** in ⚙ Settings of the Chord Quiz and Ear Quiz: Find the chord. It opens the same screen. Back returns to the quiz (score kept) and picks the next chord from your new favorites.
+- **Sound after a long pause** (`sound.js` v2.3): the sound engine is now rebuilt directly inside the tap (iOS only allows that during a tap). It is also rebuilt after the app has been in the background for a while, or if the engine claims to run but is frozen.
+
+## Earlier updates
 - **Sound no longer disappears** after the app has been unused for a long time or after visiting another app (`sound.js` v2.2). Every tap wakes the sound engine, and if iOS has killed it, a new one is built automatically.
 - **Ear Quiz: Find the chord:** chord buttons wrap over several rows (no sideways swiping), Favorites on by default, Auto-next and Help after 2 wrong off by default, and "Again" always works (also after a correct answer).
 - **Chord Quiz:** Favorites on by default.

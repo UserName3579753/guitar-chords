@@ -1,4 +1,4 @@
-<!-- v5.7 - all four quizzes rebuilt for landscape: menu on top, settings fold down, game buttons at the bottom -->
+<!-- v5.8 - new Favorites screen (a button per chord, tap to switch favorite on/off), reachable from the Chord Quiz and Ear Quiz: Find the chord settings -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -39,7 +39,7 @@
         <div class="home-top-right">
           <button id="btn-credit" class="btn-icon" aria-label="Sound credits and app version" aria-expanded="false">ⓘ</button>
           <button id="btn-logout" class="btn-icon" title="Sign out">⏻</button>
-          <div id="credit-text" class="credit-pop">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.<br/>App version 5.7</div>
+          <div id="credit-text" class="credit-pop">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.<br/>App version 5.8</div>
         </div>
       </div>
       <div class="home-content home-pills">
@@ -73,6 +73,19 @@
           <button class="note-btn" data-note="G">G</button>
         </div>
         <button id="btn-favorites" class="btn-quiz-home">⭐ Favorites</button>
+      </div>
+    </div>
+
+    <!-- Favorites: one button per chord, tap to switch favorite on/off -->
+    <div id="screen-favorites" class="screen">
+      <div class="top-bar">
+        <button class="btn-back" id="btn-fav-back" type="button">‹ Back</button>
+        <h2 class="top-bar-title">⭐ Favorites</h2>
+        <div id="fav-count" class="fav-count"></div>
+      </div>
+      <div class="fav-content">
+        <p class="fav-hint">Tap a chord to make it a favorite (yellow). Tap again to remove it.</p>
+        <div id="fav-list"></div>
       </div>
     </div>
 
@@ -333,6 +346,10 @@
                 <button class="mini-btn active" data-val="favs">★ Favorites</button>
               </div>
             </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Favorites</span>
+              <button class="fav-edit-btn" id="cq-edit-favs" type="button">★ Edit favorites ›</button>
+            </div>
             <div class="quiz-toggle-row stack">
               <span class="quiz-toggle-label">Root notes</span>
               <div class="root-chips" id="cq-roots">
@@ -506,6 +523,10 @@
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Chords</span>
               <div class="mini-toggle" id="ec-t-favs"><button class="mini-btn" data-val="all">All</button><button class="mini-btn active" data-val="favs">★ Favorites</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Favorites</span>
+              <button class="fav-edit-btn" id="ec-edit-favs" type="button">★ Edit favorites ›</button>
             </div>
             <div class="quiz-toggle-row stack">
               <span class="quiz-toggle-label">Root notes</span>

@@ -1,14 +1,14 @@
-// v5.5 - real guitar sounds: automatic retry, tap the status line to see missing files; credit pop-over in the home top bar
+// v5.8 - Favorites screen: a button per chord, tap to switch favorite on/off (also reachable from the quiz settings). Earlier: v5.5 - real guitar sounds: automatic retry, tap the status line to see missing files; credit pop-over in the home top bar
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { enterQuiz } from './quiz.js';
-import { enterChordQuiz, computePositions } from './chordquiz.js';
+import { enterChordQuiz, resumeChordQuiz, computePositions } from './chordquiz.js';
 import { playChord, stopAll, startSamplePreload, missingSampleFiles } from './sound.js';
 import { enterEarNote } from './earnote.js';
-import { enterEarChord } from './earchord.js';
+import { enterEarChord, resumeEarChord } from './earchord.js';
 import { enterMetronome } from './metronome.js';
 import { enterTuner } from './tuner.js';
 import { stopMic } from './pitch.js';
@@ -185,11 +185,11 @@ document.getElementById('btn-earchord').addEventListener('click', async () => {
   }
 });
 
-// Favorites button
+// Favorites button (under Chords): the new Favorites screen
 document.getElementById('btn-favorites').addEventListener('click', async () => {
   try {
     await ensureChordsLoaded();
-    showViewScreen({ favoritesOnly: true });
+    window.openFavorites({ onBack: () => showScreen('chordnotes') });
   } catch (e) {
     alert('Could not load your chords: ' + e.message);
   }
@@ -276,6 +276,74 @@ function makePlayBtn(chord) {
     setTimeout(() => btn.classList.remove('playing'), ms + 700);
   });
   return btn;
+}
+
+// =====================
+// Favorites screen: one button per chord. Tap = favorite on/off (yellow = favorite).
+// Also opened from the settings of the Chord Quiz and Ear Quiz: Find the chord (they pass their own onBack).
+// =====================
+let favBack = null;
+
+window.openFavorites = function(opts = {}) {
+  favBack = opts.onBack || (() => showScreen('chordnotes'));
+  renderFavorites();
+  showScreen('favorites');
+  document.querySelector('#screen-favorites .fav-content').scrollTop = 0;
+};
+
+document.getElementById('btn-fav-back').addEventListener('click', () => {
+  const back = favBack; favBack = null;
+  if (back) back(allChords); else showScreen('chordnotes');
+});
+
+function updateFavCount() {
+  const n = allChords.filter(c => c.favorite === true).length;
+  document.getElementById('fav-count').textContent = '★ ' + n;
+}
+
+function renderFavorites() {
+  const box = document.getElementById('fav-list');
+  box.innerHTML = '';
+  updateFavCount();
+  if (!allChords.length) {
+    box.appendChild(makeEl('div', 'fav-empty', 'You have no chords yet. Add some under Chords first.'));
+    return;
+  }
+  const roots = [...NOTE_ORDER];
+  allChords.forEach(c => { if (!roots.includes(c.note)) roots.push(c.note); });
+  roots.forEach(root => {
+    const list = allChords.filter(c => c.note === root);
+    if (!list.length) return;
+    const group = makeEl('div', 'fav-group');
+    group.appendChild(makeEl('div', 'fav-group-title', root === 'B' ? 'B (H)' : root));
+    const grid = makeEl('div', 'fav-grid');
+    list.forEach(chord => {
+      const b = makeEl('button', 'fav-chord-btn' + (chord.favorite === true ? ' on' : ''), chord.name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', chord.favorite === true ? 'true' : 'false');
+      b.addEventListener('click', () => toggleFavoriteButton(chord, b));
+      grid.appendChild(b);
+    });
+    group.appendChild(grid);
+    box.appendChild(group);
+  });
+}
+
+async function toggleFavoriteButton(chord, btn) {
+  const newVal = chord.favorite !== true;
+  const apply = v => {
+    chord.favorite = v;
+    btn.classList.toggle('on', v);
+    btn.setAttribute('aria-pressed', v ? 'true' : 'false');
+    updateFavCount();
+  };
+  apply(newVal);
+  try {
+    await updateDoc(doc(db, 'chords', chord.id), { favorite: newVal });
+  } catch (e) {
+    apply(!newVal);                      // could not save: put the button back
+    toast('Could not save favorite. Check your connection.');
+  }
 }
 
 // =====================
