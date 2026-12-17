@@ -1,4 +1,4 @@
-// sound.js v2.3 - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
+// sound.js v2.4 (sound on/off is remembered) - REAL guitar samples (Meta Steel Guitar, CC0) with the synthetic guitar as a safety net
 // ---------------------------------------------------------------------------
 // - Every note on every string (frets 0-12) plays the matching recording from  sounds/steel/
 //   (medium velocity "Vel02"; the file name contains the string, so the tone matches the string).
@@ -45,7 +45,7 @@ let ctx       = null;
 let master    = null;          // synthetic guitar goes through this "body" filter chain
 let sampleBus = null;          // real guitar samples go here (no extra filtering)
 let generation = 0;            // raised by stopAll(), so tones that were still waiting to start are dropped
-let soundOn  = true;
+let soundOn  = (() => { try { return localStorage.getItem('guitar.soundOn') !== '0'; } catch (e) { return true; } })();
 const cache  = new Map();                 // "string:fret" -> AudioBuffer
 const active = new Array(6).fill(null);   // currently ringing note per string
 
@@ -537,7 +537,7 @@ export function isSoundSupported() {
 
 // Sound on/off (used by the speaker button in the quizzes)
 export function isSoundOn()       { return soundOn; }
-export function setSoundOn(on)    { soundOn = !!on; if (!soundOn) stopAll(); return soundOn; }
+export function setSoundOn(on)    { soundOn = !!on; try { localStorage.setItem('guitar.soundOn', soundOn ? '1' : '0'); } catch (e) {} if (!soundOn) stopAll(); return soundOn; }
 export function toggleSound()     { return setSoundOn(!soundOn); }
 
 // One note, fretboard-quiz order (stringHigh: 0 = high e ... 5 = low E). Respects the sound on/off button.

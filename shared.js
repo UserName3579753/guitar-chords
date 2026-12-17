@@ -1,4 +1,4 @@
-// shared.js v1.1 - small helpers used by the metronome, tuner, ear quizzes (and the landscape settings panel of all quizzes)
+// shared.js v1.2 (remembered settings helpers, wireRepeat returns its refresh function) - small helpers used by the metronome, tuner, ear quizzes (and the landscape settings panel of all quizzes)
 export const $ = id => document.getElementById(id);
 
 export const NOTES_SHARP   = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -105,6 +105,36 @@ export function wireRepeat(ids, rep, onChange) {
   $(ids.minus).addEventListener('click', () => { rep.setSecs(rep.secs - REPEAT_STEP); show(); if (onChange) onChange(); });
   $(ids.plus).addEventListener('click',  () => { rep.setSecs(rep.secs + REPEAT_STEP); show(); if (onChange) onChange(); });
   show();
+  return show;                      // call it to refresh the display after the values were set from outside
+}
+
+// ---------------------------------------------------------------------------
+// Remembered settings (stored on this phone, one entry per quiz)
+// ---------------------------------------------------------------------------
+export function loadPrefs(key) {
+  try {
+    const d = JSON.parse(localStorage.getItem('guitar.prefs.' + key) || '{}');
+    return d && typeof d === 'object' ? d : {};
+  } catch (e) { return {}; }
+}
+export function savePrefs(key, obj) {
+  try { localStorage.setItem('guitar.prefs.' + key, JSON.stringify(obj)); } catch (e) {}
+}
+export const oneOf = (v, list, def) => list.includes(v) ? v : def;
+// a list of string numbers (0-5): keeps only valid ones, falls back to def if nothing is left
+export function cleanStrings(a, def) {
+  if (!Array.isArray(a)) return def;
+  const ok = [...new Set(a.filter(i => Number.isInteger(i) && i >= 0 && i <= 5))].sort((x, y) => x - y);
+  return ok.length ? ok : def;
+}
+// fret range: returns [from, to] or null if the saved values are not usable
+export function cleanFrets(from, to, max) {
+  return Number.isInteger(from) && Number.isInteger(to) && from >= 0 && to <= max && from <= to ? [from, to] : null;
+}
+// show the chosen strings in the strings dropdown (checkboxes + button text)
+export function syncStrings(dropId, textId, strings, names) {
+  $(dropId).querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = strings.includes(+cb.dataset.string); });
+  $(textId).textContent = strings.length === 6 ? 'All strings' : strings.map(i => names[i]).join(', ');
 }
 
 // Fill a <select> with the numbers from..to

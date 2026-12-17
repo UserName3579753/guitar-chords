@@ -24,9 +24,9 @@ All four quizzes share the same layout:
 
 | Quiz | Bottom bar | ⚙ Settings |
 |---|---|---|
-| Fretboard Quiz | note buttons (Name it), counter + 💡 Hint (Find all), Next | quiz type, strings, frets, natural/all, # / b, string names, auto-next, smart |
+| Fretboard Quiz | note buttons (Name it, Note?, By fret), counter + 💡 Hint (Find all), Next | quiz type, strings, frets, natural/all, # / b, string names, fret numbers, auto-next, smart |
 | Chord Quiz | note buttons, counter, Next | chord name show/hide, # / b, all/favorites, root notes |
-| Ear: Find the note | 🔁 Again, Repeat (On demand / Auto + − time +), 🎤 (+ Auto-answer), counter, 💡, Next | find once/all, strings, frets, natural/all, # / b, auto-next, help, hear taps, show note name, string hint, smart |
+| Ear: Find the note | 🔁 Again, Repeat (On demand / Auto + − time +), 🎤 (+ Auto-answer), counter, 💡, Next | find once/all, strings, frets, natural/all, # / b, fret numbers, auto-next, help, hear taps, show note name, string hint, smart |
 | Ear: Find the chord | 🔁 Again, Repeat (On demand / Auto + − time +), chord names (swipe sideways), 💡, Next | all/favorites, root notes, auto-next, help, diagram after answer |
 
 ## Quizzes in detail
@@ -37,7 +37,11 @@ All four quizzes share the same layout:
 - Undo in the editor (50 steps), Favorites (star), Play (strums the chord)
 
 ### Fretboard Quiz
-- Name it, Find it, Find all. Strings, fret range, natural/all, # or b. Score, streak, hints, Smart, sound
+- Five quiz types: **Name it**, **Find it**, **Find all**, **Note?** and **By fret**. Strings, fret range, natural/all, # or b. Score, streak, hints, Smart, sound
+- **Note?**: the fretboard is hidden. You only get the question ("What is the note on the 4th string (D), fret 5?") and hear the tone. Answer with the note buttons at the bottom. Tap the empty area to hear the tone again. Without string names (Settings -> String names -> Hide) the question is "...on the 4th string, fret 5?"
+- **By fret**: the app picks one fret (random order) and highlights it from top to bottom. Tap a string in that fret, then name its note with the buttons at the bottom. When every string in the fret is named, the next fret comes (or press Next to skip). With "Natural only" the positions with # / b look the same but cannot be tapped. Strings and fret range from Settings still apply
+- **String names** (Show / Hide) also controls whether "(D)" is shown in the questions of Name it and Note?
+- **Fret numbers** (Show / Hide): hides the numbers under the fretboard so only the dots show (also in Ear Quiz: Find the note)
 - Auto-next is on by default
 
 ### Chord Quiz
@@ -86,7 +90,7 @@ All four quizzes share the same layout:
 | `sounds/steel/` | 77+ guitar recordings (`.ogg`), see Guitar sounds below |
 | `icon.png`, `hand.jpg` | Images |
 
-All files must be uploaded together. A ready-made zip (`guitar-app-v5.8.zip`) contains them all except the sound files, `icon.png` and `hand.jpg`, which stay in your repository as they are.
+All files must be uploaded together. A ready-made zip (`guitar-app-v5.9.zip`) contains them all except the sound files, `icon.png` and `hand.jpg`, which stay in your repository as they are.
 
 ## Setup (GitHub Pages)
 1. Upload all files (including `icon.png` and `hand.jpg`) to the repository root
@@ -129,7 +133,13 @@ Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (https://github.com/fa
 Vanilla HTML/CSS/JS, ES modules, Firebase Auth + Firestore, PWA manifest. No build step.
 
 
-## What changed in this update (v5.8)
+## What changed in this update (v5.9)
+- **Settings are remembered** on this phone (Fretboard Quiz, Chord Quiz, Ear Quiz: Find the note, Ear Quiz: Find the chord): quiz type, strings, frets, toggles, root notes, repeat time and the 🔊 sound button. Score and streak still start from zero. The microphone always starts OFF. Settings are stored per device (not in Firebase)
+- **Fret numbers toggle** in the Fretboard Quiz and Ear Quiz: Find the note
+- **New Fretboard Quiz types: "Note?"** (hidden fretboard, name the note from a question) **and "By fret"** (name the notes fret by fret)
+- "Name it" question text now follows the String names toggle
+
+## Earlier updates (v5.8)
 - **New Favorites screen** (Chords -> Favorites): shows ALL your chords as buttons, grouped by root note. Tap a chord to make it a favorite (the button turns yellow, like the star). Tap again to remove it. Saved right away. The star on each chord under Chords still works as before. (The old Favorites carousel with diagrams is replaced by this screen.)
 - **"★ Edit favorites" button** in ⚙ Settings of the Chord Quiz and Ear Quiz: Find the chord. It opens the same screen. Back returns to the quiz (score kept) and picks the next chord from your new favorites.
 - **Sound after a long pause** (`sound.js` v2.3): the sound engine is now rebuilt directly inside the tap (iOS only allows that during a tap). It is also rebuilt after the app has been in the background for a while, or if the engine claims to run but is frozen.

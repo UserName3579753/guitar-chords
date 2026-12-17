@@ -1,4 +1,4 @@
-// quiz.js v1.2 - Fretboard Quiz (landscape layout: settings fold down from the top menu)
+// quiz.js v1.3 (settings are remembered, fret numbers can be hidden, new quiz types "Note?" and "By fret") - Fretboard Quiz (landscape layout: settings fold down from the top menu)
 // ---------------------------------------------------------------------------
 // New in this version: score + streak, collapsible settings, fret range,
 // help after 2 wrong answers, Hint in "Find all", Auto-next, Smart questions
@@ -7,7 +7,7 @@
 // app.js only needs:   import { enterQuiz } from './quiz.js';
 //                      button "btn-quiz" click  ->  enterQuiz();
 // ---------------------------------------------------------------------------
-import { setupSettingsPanel } from './shared.js';
+import { setupSettingsPanel, setToggleValue, loadPrefs, savePrefs, oneOf, cleanStrings, cleanFrets, syncStrings, isLandscape, onOrientationChange } from './shared.js';
 import { playFret, unlockAudio, toggleSound, isSoundOn, isSoundSupported, stopAll } from './sound.js';
 
 // =====================
@@ -31,16 +31,18 @@ const $ = id => document.getElementById(id);
 const posKey = p => p.string + ':' + p.fret;
 
 // =====================
-// State (everything resets when the app is closed)
+// State (settings are remembered on this phone, see "Remembered settings" below; score etc. reset when you leave)
 // =====================
 const S = {
   type: 'name', noteType: 'natural', accidental: 'sharp', showNames: true,
   strings: [0, 1, 2, 3, 4, 5], fretFrom: 0, fretTo: MAX_FRET,
-  autoNext: true, smart: true,
+  autoNext: true, smart: true, fretNums: true,
   question: null, answered: false, wrong: 0, scored: false,
   dots: [],          // feedback dots {string, fret, color}
   hints: [],         // positions shown by the Hint button
   helpPos: null,     // ring shown after 2 wrong taps in Find it
+  selected: null,    // By fret: the position you tapped, waiting for its note name
+  attempted: new Set(), wrongBy: {},   // By fret: first attempt per position / wrong answers per position
   qid: 0, timer: null,
   score: { correct: 0, total: 0, streak: 0 },
   misses: {}         // note -> number of mistakes (used by Smart)
@@ -104,10 +106,10 @@ function foundCount() { return S.dots.filter(d => d.color === 'green').length; }
 // =====================
 // Score
 // =====================
-function recordResult(ok) {
+function recordResult(ok, noteArg) {
   S.scored = true;
   S.score.total++;
-  const note = S.question && S.question.note;
+  const note = noteArg || (S.question && S.question.note);
   if (ok) {
     S.score.correct++; S.score.streak++;
     if (note && S.misses[note]) S.misses[note]--;       // gets rarer when you answer right
@@ -130,7 +132,7 @@ function updateScore() {
 // Settings summary + sound button
 // =====================
 function updateSummary() {
-  const typeName = { name: 'Name it', find: 'Find it', findall: 'Find all' }[S.type];
+  const typeName = { name: 'Name it', find: 'Find it', findall: 'Find all', recall: 'Note?', fret: 'By fret' }[S.type];
   const strs = S.strings.length === 6 ? 'All strings' : S.strings.map(i => STRING_NAMES[i]).join(',');
   $('quiz-settings-summary').textContent = `${typeName} · ${strs} · frets ${S.fretFrom}–${S.fretTo}`;
 }
@@ -143,11 +145,20 @@ function updateSoundBtn() {
 // =====================
 // Questions
 // =====================
+const flatOn = () => S.accidental === 'flat';
+const stringDesc = s => `${ORDINALS[s]} string` + (S.showNames ? ` (${STRING_NAMES[s]})` : '');
+
+function playQuestionTone() {          // "Note?": the tone is heard together with the question (only with the phone sideways)
+  const q = S.question;
+  if (q && q.type === 'recall' && isLandscape()) playFret(q.string, q.fret);
+}
+
 function nextQuestion() {
   clearAutoNext();
   S.qid++;
   S.answered = false; S.wrong = 0; S.scored = false;
   S.dots = []; S.hints = []; S.helpPos = null;
+  S.selected = null; S.attempted = new Set(); S.wrongBy = {};
 
   const prev = S.question;
   const pool = getPool();
@@ -168,6 +179,14 @@ function nextQuestion() {
     const note = pickWeighted(notes, noteWeight);
     S.question = { type: 'findall', note };
     $('quiz-question').textContent = `Find all ${note} on the fretboard`;
+  } else if (S.type === 'fret') {
+    let frets = [...new Set(pool.map(p => p.fret))];
+    if (frets.length > 1 && prev && prev.type === 'fret') frets = frets.filter(x => x !== prev.fret);
+    const fw = x => !S.smart ? 1 : 1 + Math.min(8, pool.filter(p => p.fret === x).reduce((a, p) => a + (S.misses[p.note] || 0), 0));
+    const fret = pickWeighted(frets, fw);
+    S.question = { type: 'fret', fret, targets: pool.filter(p => p.fret === fret) };
+    updateQuestionText();
+    renderAnswerPanel();
   } else {
     let cands = pool;
     if (pool.length > 1 && prev && prev.string !== undefined) {
@@ -176,9 +195,10 @@ function nextQuestion() {
     const p = pickWeighted(cands, c => noteWeight(c.note));
     S.question = { type: S.type, ...p };
     if (S.type === 'name') {
-      const fretDesc = p.fret === 0 ? 'open string' : `fret ${p.fret}`;
-      $('quiz-question').textContent =
-        `${ORDINALS[p.string]} string (${STRING_NAMES[p.string]}), ${fretDesc} — what note is this?`;
+      refreshQuestionText();
+      renderAnswerPanel();
+    } else if (S.type === 'recall') {
+      refreshQuestionText();
       renderAnswerPanel();
     } else {
       $('quiz-question').textContent = `Find ${p.note} on the fretboard`;
@@ -186,6 +206,28 @@ function nextQuestion() {
   }
   updateButtons();
   renderFretboard();
+  playQuestionTone();
+}
+
+// Name it / Note?: the question text follows the "String names" toggle
+function refreshQuestionText() {
+  const q = S.question;
+  if (!q) return;
+  if (q.type === 'name') {
+    const fretDesc = q.fret === 0 ? 'open string' : `fret ${q.fret}`;
+    $('quiz-question').textContent = `${stringDesc(q.string)}, ${fretDesc} — what note is this?`;
+  } else if (q.type === 'recall') {
+    $('quiz-question').textContent = q.fret === 0
+      ? `What is the note on the open ${stringDesc(q.string)}?`
+      : `What is the note on the ${stringDesc(q.string)}, fret ${q.fret}?`;
+  }
+}
+
+function updateQuestionText() {          // By fret
+  const q = S.question;
+  if (!q || q.type !== 'fret') return;
+  const name = q.fret === 0 ? 'The open strings' : `Fret ${q.fret}`;
+  $('quiz-question').textContent = S.answered ? `✓ ${name} done` : `${name}: tap a string, then name the note`;
 }
 
 function updateButtons() {
@@ -194,8 +236,10 @@ function updateButtons() {
   const total = isAll ? correctPositions().length : 0;
   const found = foundCount();
 
+  const isFret = S.type === 'fret' && !!q;
   const counter = $('quiz-counter');
   if (isAll) { counter.style.display = 'block'; counter.textContent = `${found} / ${total} found`; }
+  else if (isFret) { counter.style.display = 'block'; counter.textContent = `${found} / ${q.targets.length} named`; }
   else counter.style.display = 'none';
 
   $('btn-next-question').disabled = isAll ? found < total : !q;
@@ -215,9 +259,17 @@ function renderAnswerPanel() {
     const btn = document.createElement('button');
     btn.className = 'quiz-answer-btn';
     btn.textContent = note;
-    btn.addEventListener('click', () => onAnswer(btn, note));
+    btn.addEventListener('click', () => (S.type === 'fret' ? onFretAnswer(btn, note) : onAnswer(btn, note)));
     panel.appendChild(btn);
   });
+  if (S.type === 'fret') {              // By fret: the buttons wait until you have tapped a string
+    const sel = S.selected;
+    panel.querySelectorAll('.quiz-answer-btn').forEach(b => { b.disabled = !sel || S.answered; });
+    if (sel && (S.wrongBy[posKey(sel)] || 0) >= 2) {
+      const right = getNoteAt(sel.string, sel.fret, flatOn());
+      panel.querySelectorAll('.quiz-answer-btn').forEach(b => { if (b.textContent === right) b.classList.add('pulse'); });
+    }
+  }
 }
 
 function onAnswer(btn, note) {
@@ -243,10 +295,45 @@ function onAnswer(btn, note) {
   }
 }
 
+// By fret: tap a string in the highlighted fret, then name its note
+function onFretTap(s, f) {
+  const q = S.question;
+  if (!q || S.answered) return;
+  if (!q.targets.some(p => p.string === s && p.fret === f)) return;          // not a position in this quiz
+  if (S.dots.some(d => d.string === s && d.fret === f)) return;              // already named
+  if (S.selected && S.selected.string === s && S.selected.fret === f) return;
+  S.selected = { string: s, fret: f };
+  renderAnswerPanel();
+  renderFretboard();
+}
+
+function onFretAnswer(btn, note) {
+  const q = S.question, sel = S.selected;
+  if (!q || !sel || S.answered || btn.disabled || btn.classList.contains('wrong')) return;
+  const key = posKey(sel);
+  const right = getNoteAt(sel.string, sel.fret, flatOn());
+  if (note === right) {
+    if (!S.attempted.has(key)) { S.attempted.add(key); recordResult(true, right); }
+    S.dots.push({ string: sel.string, fret: sel.fret, color: 'green' });
+    playFret(sel.string, sel.fret);
+    S.selected = null;
+    if (foundCount() >= q.targets.length) { S.answered = true; updateQuestionText(); scheduleAutoNext(); }
+    renderAnswerPanel(); updateButtons(); renderFretboard();
+  } else {
+    btn.classList.add('wrong');
+    S.wrongBy[key] = (S.wrongBy[key] || 0) + 1;
+    if (!S.attempted.has(key)) { S.attempted.add(key); recordResult(false, right); }
+    if (S.wrongBy[key] >= 2) {          // help: the right button pulses
+      $('quiz-answer-panel').querySelectorAll('.quiz-answer-btn').forEach(b => { if (b.textContent === right) b.classList.add('pulse'); });
+    }
+  }
+}
+
 // Find it / Find all: tap on the fretboard
 function handleTap(s, f) {
   const q = S.question;
   if (!q) return;
+  if (S.type === 'fret') { onFretTap(s, f); return; }
   const note = getNoteAt(s, f, S.accidental === 'flat');
   const correct = note === q.note;
 
@@ -306,7 +393,20 @@ function onHint() {
 // =====================
 // Fretboard SVG
 // =====================
+function renderBlind() {
+  // "Note?": the fretboard is hidden on purpose - you picture it in your head. Tap the area to hear the tone again.
+  const q = S.question;
+  let h = '<div class="fb-blind">';
+  if (q) {
+    h += `<div class="fb-blind-line">${stringDesc(q.string)}</div>`;
+    h += `<div class="fb-blind-line">${q.fret === 0 ? 'open string' : 'fret ' + q.fret}</div>`;
+    h += S.answered ? `<div class="fb-blind-ans ok">= ${q.note}</div>` : '<div class="fb-blind-ans">?</div>';
+  }
+  $('quiz-fretboard-container').innerHTML = h + '</div>';
+}
+
 function renderFretboard() {
+  if (S.type === 'recall') { renderBlind(); return; }
   const container = $('quiz-fretboard-container');
   const showNames = S.showNames;
   const STRINGS = 6, FRETS = MAX_FRET, CW = 44, CH = 32;
@@ -356,7 +456,7 @@ function renderFretboard() {
     });
   }
   // Fret numbers
-  for (let f = 1; f <= FRETS; f++) {
+  for (let f = 1; S.fretNums && f <= FRETS; f++) {
     svg += `<text x="${PL + (f - 0.5) * CW}" y="${PT + CH * 5 + 16}" text-anchor="middle" fill="#6b7280" font-size="10" font-family="Oswald">${f}</text>`;
   }
 
@@ -366,6 +466,22 @@ function renderFretboard() {
     if (S.answered) {
       svg += `<circle cx="${posX(q.fret)}" cy="${posY(q.string)}" r="10" fill="#43a047" opacity="0.85"/>`;
       svg += `<text x="${posX(q.fret)}" y="${posY(q.string) + 3.5}" text-anchor="middle" fill="#fff" font-size="9" font-weight="700" font-family="Oswald" pointer-events="none">${q.note}</text>`;
+    }
+  }
+
+  // By fret: the fret in play is highlighted from top to bottom; only the positions that belong to the quiz can be tapped
+  if (q && S.type === 'fret') {
+    const hx = q.fret === 0 ? 0 : PL + (q.fret - 1) * CW, hw = q.fret === 0 ? PL : CW;
+    svg += `<rect x="${hx}" y="${PT - 12}" width="${hw}" height="${CH * 5 + 24}" fill="#1976d2" opacity="0.16" rx="4" pointer-events="none"/>`;
+    if (!S.answered) {
+      q.targets.forEach(p => {
+        const x0 = p.fret === 0 ? 0 : PL + (p.fret - 1) * CW, w0 = p.fret === 0 ? PL : CW;
+        svg += `<rect x="${x0}" y="${posY(p.string) - CH / 2}" width="${w0}" height="${CH}" fill="transparent" class="fb-tap" data-s="${p.string}" data-f="${p.fret}"/>`;
+      });
+    }
+    if (S.selected) {
+      svg += `<circle cx="${posX(S.selected.fret)}" cy="${posY(S.selected.string)}" r="10" fill="#1976d2" opacity="0.9" pointer-events="none"/>`;
+      svg += `<text x="${posX(S.selected.fret)}" y="${posY(S.selected.string) + 3.5}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700" font-family="Oswald" pointer-events="none">?</text>`;
     }
   }
 
@@ -410,6 +526,17 @@ $('quiz-fretboard-container').addEventListener('click', e => {
   handleTap(+el.dataset.s, +el.dataset.f);
 });
 
+// "Note?": tap the (blind) area to hear the tone again
+$('quiz-fretboard-container').addEventListener('click', e => {
+  if (e.target.closest('.fb-blind')) playQuestionTone();
+});
+// Phone turned upright: no sound. Turned sideways again: "Note?" plays its tone again.
+onOrientationChange(landscape => {
+  if (!$('screen-quiz').classList.contains('active')) return;
+  if (!landscape) stopAll();
+  else if (S.type === 'recall' && S.question && !S.answered) playQuestionTone();
+});
+
 // =====================
 // Settings: wiring
 // =====================
@@ -420,6 +547,7 @@ function setupToggle(id, onChange) {
       box.querySelectorAll('.mini-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       onChange(btn.dataset.val);
+      persist();
       updateSummary();
     });
   });
@@ -427,9 +555,35 @@ function setupToggle(id, onChange) {
 setupToggle('toggle-quiz-type',    v => { S.type = v;       nextQuestion(); });
 setupToggle('toggle-note-type',    v => { S.noteType = v;   nextQuestion(); });
 setupToggle('toggle-accidental',   v => { S.accidental = v; nextQuestion(); });
-setupToggle('toggle-string-names', v => { S.showNames = v === 'show'; renderFretboard(); });
+setupToggle('toggle-string-names', v => { S.showNames = v === 'show'; refreshQuestionText(); renderFretboard(); });
+setupToggle('toggle-fret-numbers', v => { S.fretNums = v === 'show'; renderFretboard(); });
 setupToggle('toggle-autonext',     v => { S.autoNext = v === 'on'; if (!S.autoNext) clearAutoNext(); else if (S.answered) scheduleAutoNext(); });
 setupToggle('toggle-smart',        v => { S.smart = v === 'on'; });
+
+// Remembered settings (stored on this phone)
+const PREF_KEY = 'fretquiz';
+function persist() {
+  savePrefs(PREF_KEY, { type: S.type, noteType: S.noteType, accidental: S.accidental, showNames: S.showNames,
+    fretNums: S.fretNums, strings: S.strings, fretFrom: S.fretFrom, fretTo: S.fretTo, autoNext: S.autoNext, smart: S.smart });
+}
+(function restore() {
+  const p = loadPrefs(PREF_KEY);
+  S.type = oneOf(p.type, ['name', 'find', 'findall', 'recall', 'fret'], S.type);
+  S.noteType = oneOf(p.noteType, ['natural', 'all'], S.noteType);
+  S.accidental = oneOf(p.accidental, ['sharp', 'flat'], S.accidental);
+  S.strings = cleanStrings(p.strings, S.strings);
+  const fr = cleanFrets(p.fretFrom, p.fretTo, MAX_FRET);
+  if (fr) { S.fretFrom = fr[0]; S.fretTo = fr[1]; }
+  ['showNames', 'fretNums', 'autoNext', 'smart'].forEach(k => { if (typeof p[k] === 'boolean') S[k] = p[k]; });
+  setToggleValue('toggle-quiz-type', S.type); setToggleValue('toggle-note-type', S.noteType);
+  setToggleValue('toggle-accidental', S.accidental);
+  setToggleValue('toggle-string-names', S.showNames ? 'show' : 'hide');
+  setToggleValue('toggle-fret-numbers', S.fretNums ? 'show' : 'hide');
+  setToggleValue('toggle-autonext', S.autoNext ? 'on' : 'off');
+  setToggleValue('toggle-smart', S.smart ? 'on' : 'off');
+  syncStrings('string-dropdown', 'string-select-text', S.strings, STRING_NAMES);
+  $('sel-fret-from').value = S.fretFrom; $('sel-fret-to').value = S.fretTo;
+})();
 
 // Settings panel: folds down from the top menu (closed to start with)
 setupSettingsPanel({ button: 'btn-quiz-settings', panel: 'quiz-settings', backdrop: 'quiz-backdrop', done: 'quiz-settings-done' });
@@ -448,6 +602,7 @@ stringDropdown.querySelectorAll('input[type="checkbox"]').forEach(cb => {
     S.strings = checked.sort((a, b) => a - b);
     $('string-select-text').textContent =
       S.strings.length === 6 ? 'All strings' : S.strings.map(i => STRING_NAMES[i]).join(', ');
+    persist();
     updateSummary();
     nextQuestion();
   });
@@ -460,6 +615,7 @@ function onFretChange(changed) {
   if (a > b) { if (changed === 'from') b = a; else a = b; }
   selFrom.value = a; selTo.value = b;
   S.fretFrom = a; S.fretTo = b;
+  persist();
   updateSummary();
   nextQuestion();
 }

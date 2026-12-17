@@ -1,4 +1,4 @@
-// earnote.js v1.2 (Help off by default, "Again" always works) - Ear Quiz: Find the note (landscape layout: settings fold down, repeat + microphone in the bottom bar)
+// earnote.js v1.3 (settings are remembered, fret numbers can be hidden) v1.2 (Help off by default, "Again" always works) - Ear Quiz: Find the note (landscape layout: settings fold down, repeat + microphone in the bottom bar)
 // ---------------------------------------------------------------------------
 // The app plays a tone. You find it on your guitar and tap string + fret on the
 // fretboard (frets 0-12). The same tone (same octave) can often be played in
@@ -11,7 +11,7 @@
 //   - Help after 2 wrong answers, Hint button, String hint, Reveal note name, Hear taps, Smart
 // ---------------------------------------------------------------------------
 import { $, NOTES_SHARP, NOTES_FLAT, NATURAL_NOTES, noteLabel, describeGap, toast, pickWeighted,
-         setupToggle, setToggleValue, setupSettingsPanel, isLandscape, onOrientationChange, showScore, createRepeater, wireRepeat, fillNumberSelect } from './shared.js';
+         setupToggle, setToggleValue, loadPrefs, savePrefs, oneOf, cleanStrings, cleanFrets, syncStrings, setupSettingsPanel, isLandscape, onOrientationChange, showScore, createRepeater, wireRepeat, fillNumberSelect } from './shared.js';
 import { playNote, unlockAudio, stopAll } from './sound.js';
 import { startMic, stopMic, pauseMic, micSupported, micError } from './pitch.js';
 
@@ -25,7 +25,7 @@ const AUTO_NEXT_MS = 1500;
 const S = {
   mode: 'one', noteType: 'natural', accidental: 'sharp',
   strings: [0, 1, 2, 3, 4, 5], fretFrom: 0, fretTo: MAX_FRET,
-  autoNext: true, help: false, hearTaps: true, reveal: true, strHint: false, smart: true,
+  autoNext: true, help: false, hearTaps: true, reveal: true, strHint: false, smart: true, fretNums: true,
   mic: false, micAuto: false,
   question: null, playPos: null, answered: false, wrong: 0, scored: false,
   dots: [], hints: [], helpPos: null, qid: 0, timer: null,
@@ -254,7 +254,7 @@ function renderFretboard() {
   STRING_NAMES.forEach((name, s) => {
     svg += `<text x="${PL - 22}" y="${posY(s) + 4}" text-anchor="middle" fill="#6b7280" font-size="11" font-family="Oswald" font-weight="700" opacity="${S.strings.includes(s) ? 1 : 0.3}">${name}</text>`;
   });
-  for (let f = 1; f <= FRETS; f++) {
+  for (let f = 1; S.fretNums && f <= FRETS; f++) {
     svg += `<text x="${PL + (f - 0.5) * CW}" y="${PT + CH * 5 + 16}" text-anchor="middle" fill="#6b7280" font-size="10" font-family="Oswald">${f}</text>`;
   }
 
@@ -348,18 +348,20 @@ function disableMic() {
 }
 
 // ---------- settings wiring ----------
-setupToggle('en-t-mode',    v => { S.mode = v; nextQuestion(); updateSummary(); });
-setupToggle('en-t-notes',   v => { S.noteType = v; nextQuestion(); });
-setupToggle('en-t-acc',     v => { S.accidental = v; renderFretboard(); if (S.question) { S.question.label = noteLabel(S.question.midi, flat()); updateQuestionText(); } });
-setupToggle('en-t-autonext',v => { S.autoNext = v === 'on'; if (!S.autoNext) clearAutoNext(); else if (S.answered) scheduleAutoNext(); });
-setupToggle('en-t-help',    v => { S.help = v === 'on'; if (!S.help) { S.helpPos = null; renderFretboard(); } });
-setupToggle('en-t-taps',    v => { S.hearTaps = v === 'on'; });
-setupToggle('en-t-reveal',  v => { S.reveal = v === 'on'; updateQuestionText(); });
-setupToggle('en-t-strhint', v => { S.strHint = v === 'on'; updateQuestionText(); });
-setupToggle('en-t-smart',   v => { S.smart = v === 'on'; });
-setupToggle('en-t-mic',     v => { if (v === 'on') enableMic(); else disableMic(); });
-setupToggle('en-t-micauto', v => { S.micAuto = v === 'on'; });
-wireRepeat({ toggle: 'en-t-repeat', row: 'en-repeat-row', minus: 'en-rep-minus', plus: 'en-rep-plus', value: 'en-rep-value' }, rep, updateSummary);
+const tg = (id, fn) => setupToggle(id, v => { fn(v); if (id !== 'en-t-mic' && id !== 'en-t-micauto') persist(); });
+tg('en-t-mode',    v => { S.mode = v; nextQuestion(); updateSummary(); });
+tg('en-t-notes',   v => { S.noteType = v; nextQuestion(); });
+tg('en-t-acc',     v => { S.accidental = v; renderFretboard(); if (S.question) { S.question.label = noteLabel(S.question.midi, flat()); updateQuestionText(); } });
+tg('en-t-autonext',v => { S.autoNext = v === 'on'; if (!S.autoNext) clearAutoNext(); else if (S.answered) scheduleAutoNext(); });
+tg('en-t-help',    v => { S.help = v === 'on'; if (!S.help) { S.helpPos = null; renderFretboard(); } });
+tg('en-t-taps',    v => { S.hearTaps = v === 'on'; });
+tg('en-t-reveal',  v => { S.reveal = v === 'on'; updateQuestionText(); });
+tg('en-t-strhint', v => { S.strHint = v === 'on'; updateQuestionText(); });
+tg('en-t-smart',   v => { S.smart = v === 'on'; });
+tg('en-t-fretnums', v => { S.fretNums = v === 'show'; renderFretboard(); });
+tg('en-t-mic',     v => { if (v === 'on') enableMic(); else disableMic(); });
+tg('en-t-micauto', v => { S.micAuto = v === 'on'; });
+const showRep = wireRepeat({ toggle: 'en-t-repeat', row: 'en-repeat-row', minus: 'en-rep-minus', plus: 'en-rep-plus', value: 'en-rep-value' }, rep, () => { updateSummary(); persist(); });
 setupSettingsPanel({ button: 'en-btn-settings', panel: 'en-settings', backdrop: 'en-backdrop', done: 'en-settings-done' });
 
 // strings dropdown
@@ -371,7 +373,7 @@ stringDrop.querySelectorAll('input[type="checkbox"]').forEach(cb => {
     if (!checked.length) { cb.checked = true; return; }
     S.strings = checked.sort((a, b) => a - b);
     $('en-string-text').textContent = S.strings.length === 6 ? 'All strings' : S.strings.map(i => STRING_NAMES[i]).join(', ');
-    updateSummary(); nextQuestion();
+    persist(); updateSummary(); nextQuestion();
   });
 });
 // fret range
@@ -382,10 +384,39 @@ function onFretChange(changed) {
   if (a > b) { if (changed === 'from') b = a; else a = b; }
   $('en-fret-from').value = a; $('en-fret-to').value = b;
   S.fretFrom = a; S.fretTo = b;
-  updateSummary(); nextQuestion();
+  persist(); updateSummary(); nextQuestion();
 }
 $('en-fret-from').addEventListener('change', () => onFretChange('from'));
 $('en-fret-to').addEventListener('change', () => onFretChange('to'));
+
+// ---------- remembered settings (stored on this phone; the microphone always starts OFF) ----------
+const PREF_KEY = 'earnote';
+function persist() {
+  savePrefs(PREF_KEY, { mode: S.mode, noteType: S.noteType, accidental: S.accidental, strings: S.strings,
+    fretFrom: S.fretFrom, fretTo: S.fretTo, autoNext: S.autoNext, help: S.help, hearTaps: S.hearTaps,
+    reveal: S.reveal, strHint: S.strHint, smart: S.smart, fretNums: S.fretNums, repMode: rep.mode, repSecs: rep.secs });
+}
+(function restore() {
+  const p = loadPrefs(PREF_KEY);
+  S.mode = oneOf(p.mode, ['one', 'all'], S.mode);
+  S.noteType = oneOf(p.noteType, ['natural', 'all'], S.noteType);
+  S.accidental = oneOf(p.accidental, ['sharp', 'flat'], S.accidental);
+  S.strings = cleanStrings(p.strings, S.strings);
+  const fr = cleanFrets(p.fretFrom, p.fretTo, MAX_FRET);
+  if (fr) { S.fretFrom = fr[0]; S.fretTo = fr[1]; }
+  ['autoNext', 'help', 'hearTaps', 'reveal', 'strHint', 'smart', 'fretNums'].forEach(k => { if (typeof p[k] === 'boolean') S[k] = p[k]; });
+  rep.setMode(oneOf(p.repMode, ['demand', 'auto'], 'demand'));
+  if (typeof p.repSecs === 'number') rep.setSecs(p.repSecs);
+  const onoff = b => b ? 'on' : 'off';
+  setToggleValue('en-t-mode', S.mode); setToggleValue('en-t-notes', S.noteType); setToggleValue('en-t-acc', S.accidental);
+  setToggleValue('en-t-autonext', onoff(S.autoNext)); setToggleValue('en-t-help', onoff(S.help));
+  setToggleValue('en-t-taps', onoff(S.hearTaps)); setToggleValue('en-t-reveal', onoff(S.reveal));
+  setToggleValue('en-t-strhint', onoff(S.strHint)); setToggleValue('en-t-smart', onoff(S.smart));
+  setToggleValue('en-t-fretnums', S.fretNums ? 'show' : 'hide'); setToggleValue('en-t-repeat', rep.mode);
+  syncStrings('en-string-dropdown', 'en-string-text', S.strings, STRING_NAMES);
+  $('en-fret-from').value = S.fretFrom; $('en-fret-to').value = S.fretTo;
+  showRep();
+})();
 
 // ---------- buttons ----------
 $('en-replay').addEventListener('click', replayQuestion);

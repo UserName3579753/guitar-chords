@@ -1,4 +1,4 @@
-/* v5.8 - Favorites screen (a button per chord) + "Edit favorites" button in quiz settings. v5.7 - cleaned up: the old left-panel quiz rules are gone (the quizzes are styled in landscape.css) */
+/* v5.9 (no change) v5.8 - Favorites screen (a button per chord) + "Edit favorites" button in quiz settings. v5.7 - cleaned up: the old left-panel quiz rules are gone (the quizzes are styled in landscape.css) */
 :root {
   --bg: #f4f6fa;
   --bg2: #ffffff;

@@ -1,4 +1,4 @@
-// chordquiz.js v1.4 ("Edit favorites" button in the settings) (Favorites on by default) - Chord Quiz (landscape layout: settings fold down from the top menu) (horizontal diagram) (free choice: tap a position, then tap its note)
+// chordquiz.js v1.5 (settings are remembered) v1.4 ("Edit favorites" button in the settings) (Favorites on by default) - Chord Quiz (landscape layout: settings fold down from the top menu) (horizontal diagram) (free choice: tap a position, then tap its note)
 // ---------------------------------------------------------------------------
 // Uses the chords you have saved. A chord is shown as a diagram. Every string
 // that sounds (fretted notes, barres and open strings) is a "position".
@@ -13,7 +13,7 @@
 //   barres:  [{ fret, fromString, toString, finger }]
 //   favorite: true / false   (added by the star in app.js)
 // ---------------------------------------------------------------------------
-import { setupSettingsPanel } from './shared.js';
+import { setupSettingsPanel, setToggleValue, loadPrefs, savePrefs, oneOf } from './shared.js';
 import { playChordString, unlockAudio, toggleSound, isSoundOn, isSoundSupported, stopAll } from './sound.js';
 
 const OPEN_MIDI   = [40, 45, 50, 55, 59, 64];   // E2 A2 D3 G3 B3 E4 (low -> high)
@@ -41,6 +41,26 @@ const S = {
 };
 let audioUnlocked = false;
 let toastTimer = null;
+
+// Remembered settings (stored on this phone)
+const PREF_KEY = 'chordquiz';
+function persist() {
+  savePrefs(PREF_KEY, { showName: S.showName, accidental: S.accidental, favsOnly: S.favsOnly, roots: [...S.roots] });
+}
+(function restore() {
+  const p = loadPrefs(PREF_KEY);
+  if (typeof p.showName === 'boolean') S.showName = p.showName;
+  S.accidental = oneOf(p.accidental, ['sharp', 'flat'], S.accidental);
+  if (typeof p.favsOnly === 'boolean') S.favsOnly = p.favsOnly;
+  if (Array.isArray(p.roots)) {
+    const r = p.roots.filter(x => ROOTS.includes(x));
+    if (r.length) S.roots = new Set(r);
+  }
+  setToggleValue('toggle-cq-showname', S.showName ? 'show' : 'hide');
+  setToggleValue('toggle-cq-accidental', S.accidental);
+  setToggleValue('toggle-cq-favs', S.favsOnly ? 'favs' : 'all');
+  document.querySelectorAll('#cq-roots .chip').forEach(c => c.classList.toggle('active', S.roots.has(c.dataset.root)));
+})();
 const noteBtns = {};     // note name -> button
 
 function toast(msg) {
@@ -314,6 +334,7 @@ function setupToggle(id, onChange) {
       box.querySelectorAll('.mini-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       onChange(btn.dataset.val);
+      persist();
       updateSummary();
     });
   });
@@ -331,6 +352,7 @@ $('cq-roots').querySelectorAll('.chip').forEach(chip => {
     } else {
       S.roots.add(root); chip.classList.add('active');
     }
+    persist();
     updateSummary();
     nextChord();
   });

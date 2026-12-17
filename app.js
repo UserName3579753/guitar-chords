@@ -1,4 +1,4 @@
-// v5.8 - Favorites screen: a button per chord, tap to switch favorite on/off (also reachable from the quiz settings). Earlier: v5.5 - real guitar sounds: automatic retry, tap the status line to see missing files; credit pop-over in the home top bar
+// v5.9 - (no code change, version number only) v5.8 - Favorites screen: a button per chord, tap to switch favorite on/off (also reachable from the quiz settings). Earlier: v5.5 - real guitar sounds: automatic retry, tap the status line to see missing files; credit pop-over in the home top bar
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
   from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";

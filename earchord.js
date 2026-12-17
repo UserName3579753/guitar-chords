@@ -1,4 +1,4 @@
-// earchord.js v1.3 - Ear Quiz: Find the chord (landscape layout: settings fold down, repeat in the bottom bar)
+// earchord.js v1.4 (settings are remembered) - Ear Quiz: Find the chord (landscape layout: settings fold down, repeat in the bottom bar)
 // v1.3: "Edit favorites" button in the settings (opens the Favorites screen, Back returns to the quiz)
 // v1.2: chord buttons wrap over several rows, Favorites on / Auto-next off / Help off by default, "Again" always works
 // ---------------------------------------------------------------------------
@@ -11,7 +11,7 @@
 //
 // app.js:  import { enterEarChord } from './earchord.js';  enterEarChord(allChords)
 // ---------------------------------------------------------------------------
-import { $, toast, setupToggle, setupSettingsPanel, isLandscape, onOrientationChange, showScore, createRepeater, wireRepeat } from './shared.js';
+import { $, toast, setupToggle, setToggleValue, loadPrefs, savePrefs, oneOf, setupSettingsPanel, isLandscape, onOrientationChange, showScore, createRepeater, wireRepeat } from './shared.js';
 import { playChord, stopAll, unlockAudio } from './sound.js';
 import { computePositions } from './chordquiz.js';
 
@@ -31,6 +31,29 @@ const nameBtns = {};                                   // chord name -> button
 
 const norm = n => String(n || '').trim().toLowerCase();
 const rep = createRepeater(() => { if (S.chord && !S.answered && isLandscape()) strum(); });
+
+// Remembered settings (stored on this phone)
+const PREF_KEY = 'earchord';
+function persist() {
+  savePrefs(PREF_KEY, { favsOnly: S.favsOnly, roots: [...S.roots], autoNext: S.autoNext, help: S.help,
+                        showDiagram: S.showDiagram, repMode: rep.mode, repSecs: rep.secs });
+}
+(function restore() {
+  const p = loadPrefs(PREF_KEY);
+  if (typeof p.favsOnly === 'boolean') S.favsOnly = p.favsOnly;
+  if (typeof p.autoNext === 'boolean') S.autoNext = p.autoNext;
+  if (typeof p.help === 'boolean') S.help = p.help;
+  if (typeof p.showDiagram === 'boolean') S.showDiagram = p.showDiagram;
+  if (Array.isArray(p.roots)) { const r = p.roots.filter(x => ROOTS.includes(x)); if (r.length) S.roots = new Set(r); }
+  rep.setMode(oneOf(p.repMode, ['demand', 'auto'], 'demand'));
+  if (typeof p.repSecs === 'number') rep.setSecs(p.repSecs);
+  setToggleValue('ec-t-favs', S.favsOnly ? 'favs' : 'all');
+  setToggleValue('ec-t-autonext', S.autoNext ? 'on' : 'off');
+  setToggleValue('ec-t-help', S.help ? 'on' : 'off');
+  setToggleValue('ec-t-diagram', S.showDiagram ? 'show' : 'hide');
+  setToggleValue('ec-t-repeat', rep.mode);
+  $('ec-roots').querySelectorAll('.chip').forEach(c => c.classList.toggle('active', S.roots.has(c.dataset.root)));
+})();
 
 function chordFrets(chord) {
   const frets = [-1, -1, -1, -1, -1, -1];
@@ -207,11 +230,12 @@ function renderDiagram() {
 }
 
 // ---------- settings wiring ----------
-setupToggle('ec-t-favs',     v => { S.favsOnly = v === 'favs'; updateSummary(); nextChord(); });
-setupToggle('ec-t-autonext', v => { S.autoNext = v === 'on'; if (!S.autoNext) clearAutoNext(); else if (S.answered) scheduleAutoNext(); });
-setupToggle('ec-t-help',     v => { S.help = v === 'on'; if (!S.help) Object.values(nameBtns).forEach(b => b.classList.remove('pulse')); });
-setupToggle('ec-t-diagram',  v => { S.showDiagram = v === 'show'; renderDiagram(); });
-wireRepeat({ toggle: 'ec-t-repeat', row: 'ec-repeat-row', minus: 'ec-rep-minus', plus: 'ec-rep-plus', value: 'ec-rep-value' }, rep, updateSummary);
+const tg = (id, fn) => setupToggle(id, v => { fn(v); persist(); });
+tg('ec-t-favs',     v => { S.favsOnly = v === 'favs'; updateSummary(); nextChord(); });
+tg('ec-t-autonext', v => { S.autoNext = v === 'on'; if (!S.autoNext) clearAutoNext(); else if (S.answered) scheduleAutoNext(); });
+tg('ec-t-help',     v => { S.help = v === 'on'; if (!S.help) Object.values(nameBtns).forEach(b => b.classList.remove('pulse')); });
+tg('ec-t-diagram',  v => { S.showDiagram = v === 'show'; renderDiagram(); });
+wireRepeat({ toggle: 'ec-t-repeat', row: 'ec-repeat-row', minus: 'ec-rep-minus', plus: 'ec-rep-plus', value: 'ec-rep-value' }, rep, () => { updateSummary(); persist(); });
 const settingsPanel = setupSettingsPanel({ button: 'ec-btn-settings', panel: 'ec-settings', backdrop: 'ec-backdrop', done: 'ec-settings-done' });
 
 // "Edit favorites": opens the Favorites screen (in app.js). Back there returns to this quiz with the new favorites.
@@ -228,7 +252,7 @@ $('ec-roots').querySelectorAll('.chip').forEach(chip => {
       if (S.roots.size === 1) { toast('Keep at least one root note selected'); return; }
       S.roots.delete(root); chip.classList.remove('active');
     } else { S.roots.add(root); chip.classList.add('active'); }
-    updateSummary(); nextChord();
+    persist(); updateSummary(); nextChord();
   });
 });
 

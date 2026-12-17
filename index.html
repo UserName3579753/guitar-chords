@@ -1,4 +1,4 @@
-<!-- v5.8 - new Favorites screen (a button per chord, tap to switch favorite on/off), reachable from the Chord Quiz and Ear Quiz: Find the chord settings -->
+<!-- v5.9 - settings are remembered, fret numbers can be hidden, new Fretboard Quiz types "Note?" and "By fret". Earlier: v5.8 - new Favorites screen (a button per chord, tap to switch favorite on/off), reachable from the Chord Quiz and Ear Quiz: Find the chord settings -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -39,7 +39,7 @@
         <div class="home-top-right">
           <button id="btn-credit" class="btn-icon" aria-label="Sound credits and app version" aria-expanded="false">ⓘ</button>
           <button id="btn-logout" class="btn-icon" title="Sign out">⏻</button>
-          <div id="credit-text" class="credit-pop">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.<br/>App version 5.8</div>
+          <div id="credit-text" class="credit-pop">Guitar sounds: "Meta Steel Guitar" by Meta Creative Audio (github.com/facebookincubator/Meta-open-sound), CC0 1.0 Universal.<br/>App version 5.9</div>
         </div>
       </div>
       <div class="home-content home-pills">
@@ -192,12 +192,14 @@
           <div class="ls-rotate">↻ Turn your phone sideways to start the quiz.<br/>You can set your settings here first.</div>
           <div class="ls-settings" id="quiz-settings">
             <div class="ls-settings-head"><b>⚙ Settings</b><span id="quiz-settings-summary"></span></div>
-            <div class="quiz-toggle-row">
+            <div class="quiz-toggle-row wide">
               <span class="quiz-toggle-label">Quiz type</span>
               <div class="mini-toggle" id="toggle-quiz-type">
                 <button class="mini-btn active" data-val="name">Name it</button>
                 <button class="mini-btn" data-val="find">Find it</button>
                 <button class="mini-btn" data-val="findall">Find all</button>
+                <button class="mini-btn" data-val="recall">Note?</button>
+                <button class="mini-btn" data-val="fret">By fret</button>
               </div>
             </div>
             <div class="quiz-toggle-row">
@@ -267,6 +269,13 @@
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">String names</span>
               <div class="mini-toggle" id="toggle-string-names">
+                <button class="mini-btn active" data-val="show">Show</button>
+                <button class="mini-btn" data-val="hide">Hide</button>
+              </div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Fret numbers</span>
+              <div class="mini-toggle" id="toggle-fret-numbers">
                 <button class="mini-btn active" data-val="show">Show</button>
                 <button class="mini-btn" data-val="hide">Hide</button>
               </div>
@@ -431,6 +440,10 @@
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Accidentals</span>
               <div class="mini-toggle" id="en-t-acc"><button class="mini-btn active" data-val="sharp">#</button><button class="mini-btn" data-val="flat">b</button></div>
+            </div>
+            <div class="quiz-toggle-row">
+              <span class="quiz-toggle-label">Fret numbers</span>
+              <div class="mini-toggle" id="en-t-fretnums"><button class="mini-btn active" data-val="show">Show</button><button class="mini-btn" data-val="hide">Hide</button></div>
             </div>
             <div class="quiz-toggle-row">
               <span class="quiz-toggle-label">Auto-next</span>
